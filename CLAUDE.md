@@ -1,6 +1,6 @@
 # Carnet T3 — carnet d'entretien et inventaire de l'appartement
 
-Appli de Théo pour suivre l'entretien de son T3 (échéances, passages, mail d'échéance) et l'inventaire des biens (garanties, plafond MAIF, photos, consommables, jeux de société), avec un petit jeu de motivation (aquarium, trophées, séries, vacances). En ligne : https://theoperion.github.io/03_Carnet_d_entretien/
+Appli de Théo pour suivre l'entretien de son T3 (échéances, passages, mail d'échéance) et l'inventaire des biens (garanties, plafond MAIF, photos, consommables, jeux de société), avec un petit jeu de motivation (aquarium, trophées, séries, vacances). En ligne : https://to9800.github.io/03_Carnet_d_entretien/
 
 **Ce dépôt est public.** Les agents et les idées sont dans le dépôt **privé** `app_scripts` (`.claude/agents/carnet-*.md`, `carnet-t3/IDEES.md`). Anciennes fiches : `archives/`. Journal des versions : `MODE_EMPLOI.md`.
 
@@ -29,6 +29,9 @@ Appli de Théo pour suivre l'entretien de son T3 (échéances, passages, mail d'
 ## Agents (dans `app_scripts/.claude/agents/`, lecture seule)
 4 agents, chacun répond ✅ / ⚠ / « non concerné » avec preuve : **`carnet-syndic`** (expert du logement : échéances, mails, inventaire, jeu de motivation) · **`carnet-code`** (file hors connexion, version, caches, appli ↔ script, sécurité, export) · **`carnet-utilisateur`** (Théo sur son téléphone, captures à 390 px) · **`carnet-avocat`** (gros changement ou nouvelle idée).
 Qui relit quoi : texte ou petit affichage → personne ; nouvel écran/geste → utilisateur ; calcul, échéance, mail → syndic + code ; données, envois, mise en ligne du script → code ; gros changement → les 4. À chaque version, dire à Théo quels agents ont relu et pourquoi.
+
+## Compte GitHub renommé (11/12/2026)
+- `theoperion` → **`To9800`** : appli sur **https://to9800.github.io/03_Carnet_d_entretien/** (l'ancienne adresse ne suit pas : réinstaller l'appli et retaper la clé sur le téléphone). Dépôts `To9800/…` (ouvrir les conversations sur ces noms). « Mon carnet » (Cloudflare, `mon-carnet-cs7.pages.dev`) n'est pas touché. Script T3 : `Reglages.js` → nouvelle adresse (à mettre en ligne).
 
 ## État au 24/11/2026 (point de reprise de la conversation « Perso · Carnet »)
 - **En ligne** : appli **1.9.1** « plusieurs carnets » (lien `#s=`, données séparées par carnet, « Partage et autres carnets » dans Réglages, « Ouvrir ce carnet ? », données étrangères filtrées) + modules par carnet (`mod()`, T4 deviné par son adresse, sinon `serveur.modules`) + carnet d'essai sans script (`#s=carnet_essai_exemple_2026`) ; 1.9.3 → 1.9.5 : **« Mon carnet »**, version commune figée pour les carnets remis (Carla, Clément), qui ne reçoivent plus aucune mise à jour (règle de Théo) : dépôt privé `Mon_Carnet` servi par Cloudflare Pages sur **https://mon-carnet-cs7.pages.dev/**, fabriquée par `python3 outils/figer.py commun ../mon_carnet` (même copie pour tous, contenu selon le carnet) ; ajouter / modifier / supprimer une tâche, ajouter une pièce / catégorie (avec le script 2.0). Script en ligne : **2.0 depuis le 24/11 au soir** (déploiement « OFFICIELLE » version 20 ; retour arrière = version 19), mis en ligne par Théo avec Claude dans Chrome (copier-coller des fichiers de `app_scripts/carnet-t3`, contrôle du nombre de lignes).
