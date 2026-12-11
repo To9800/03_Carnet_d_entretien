@@ -22,3 +22,4 @@
 | 24/11/2026 | script T4 2.0 | Script 2.0 en ligne sur le carnet de Carla (déploiement « Carla » v4, retour v3), onglet Inventaire vide créé, mails toujours en pause chez Théo. |
 | 25/11/2026 | — | Carnet de Clément **remis** (propriété transférée, son déploiement, ses mails). Reste : Carla. |
 | 11/12/2026 | — | Compte GitHub renommé theoperion → To9800 : l'appli du T3 est maintenant sur https://to9800.github.io/03_Carnet_d_entretien/ (réinstaller sur le téléphone, retaper la clé). Script T3 : adresse de l'appli mise à jour dans Reglages.js et mise en ligne (version 21, retour arrière v20 ; le déploiement s'appelle maintenant « Carnet 2.0 : code commun »). Mon carnet (Carla, Clément) inchangé. |
+| 11/12/2026 | 1.9.8 | Mise à jour de contrôle sur la nouvelle adresse to9800.github.io (seul le numéro change ; renouvelle le cache hors connexion). |
