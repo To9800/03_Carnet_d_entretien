@@ -612,20 +612,22 @@ function decalerLignes(feuille, ligne) {
   const l = feuille === 'inv' ? S.d.inventaire : null; if (!l) return;
   l.forEach(x => { if (x.row && x.row > ligne) x.row--; });
   S.queue.forEach(o => { if (o.op === 'call' && /^inv-/.test(o.action) && o.payload && o.payload.row > ligne) o.payload.row--; });
+  if (S.facAttente && S.facAttente.size) facMaj(e => e.row > ligne && (e.row--, true));   // 1.10 (R1) : les factures en attente suivent
 }
 const ERREURS_PASSAGERES = ['SERVEUR', 'OCCUPE', 'VERROU'];
 async function pomper() {
   if (S.busy || !S.d) return;   // 1.10 : sans copie du carnet (mémoire effacée), rafraichir relit d'abord puis relance la file
   const op = S.queue[0];
   // 1.10 (performance) : relecture seulement après un vrai envoi (avant : une 2e lecture complète à chaque ouverture)
-  if (!op) { setSync('ok'); if (S.aRelire) { S.aRelire = false; setTimeout(() => rafraichir(true), 1200); } return; }
+  if (!op) { setSync('ok'); if (S.facAttente && S.facAttente.size) pomperFactures(); if (S.aRelire) { S.aRelire = false; setTimeout(() => rafraichir(true), 1200); } return; }
   S.busy = true; setSync('sync');
+  const dejaTente = !!op.tente;   // 1.10 (carnet-code R3) : lu AVANT de marquer l'envoi comme tenté
   if (!op.tente) { op.tente = true; sauver(); }   // 1.9.5 (carnet-code) : une opération déjà tentée ne se corrige plus en place
   let res;
   try {
     if (op.op === 'fait') {
       const h = (S.d && S.d.historique.find(x => x.id === op.id)) || op.h;   // 1.10 : le passage voyage avec l'envoi (copie du carnet perdue = rien de perdu)
-      if (!h || (h.deleted && !op.tente)) res = { ok: true, skip: true };   // annulé après une tentative : on renvoie (même uid), puis on annule la ligne
+      if (!h || (h.deleted && !dejaTente)) res = { ok: true, skip: true };   // annulé après une tentative : on renvoie (même uid), puis on annule la ligne
       else {
         res = await api('fait', { element: h.element, date: h.date, duree: h.duree }, op.uid);
         if (res.ok) {
@@ -660,7 +662,7 @@ async function pomper() {
     op.essais = (op.essais || 0) + 1;
     // 1.10 (carnet-code) : une panne Google peut durer : la saisie est gardée 24 h (avant : retirée après ~80 s), essais espacés jusqu'à 5 min
     op.t0 = op.t0 || Date.now();
-    if (ERREURS_PASSAGERES.includes(res.error) && Date.now() - op.t0 < 864e5) { sauver(); setSync('off'); setTimeout(pomper, Math.min(300000, 8000 * op.essais)); return; }
+    if (ERREURS_PASSAGERES.includes(res.error) && (op.essais < 5 || Date.now() - op.t0 < 864e5)) { sauver(); setSync('off'); setTimeout(pomper, Math.min(300000, 8000 * op.essais)); return; }   // 1.10 (carnet-code R2) : jamais retirée avant 5 essais
     // refus définitif : on ne retire QUE cette opération, les autres saisies continuent de partir
     S.queue.shift();
     if (op.op === 'fait') { const h = op.h || S.d.historique.find(x => x.id === op.id); if (h && !h.row) { S.d.historique = S.d.historique.filter(x => x !== h); S.d.entretien.forEach(recalc); } }
@@ -689,6 +691,7 @@ function apresAppel(op, res) {
   if (op.after === 'bien') {
     const b = S.d.inventaire.find(x => x.id === op.id);
     if (b && ligne) b.row = ligne;
+    if (ligne && S.facAttente.has(op.id)) facMaj(e => e.id === op.id && !e.row && (e.row = ligne));   // 1.10 (R1)
     if (b && res.bien && !suite) Object.assign(b, res.bien, { pending: false });
   }
   if (op.after === 'jeu') { const j = (S.d.jeux || []).find(x => x.row === op.row); if (j) j.pending = false; }
@@ -1144,6 +1147,7 @@ function enregistrerBien() {
   if (f.id) {
     b = S.d.inventaire.find(x => x.id === f.id); const att = { objet: b.srvObjet || b.objet };
     Object.assign(b, champs, { pending: true }); b.srvObjet = v.objet;
+    if (S.facAttente.has(b.id)) facMaj(e => e.id === b.id && (e.objet = v.objet, true));   // 1.10 (R4) : bien renommé, sa facture en attente suit
     if (b.date && b.garantie) { b.finGarantie = edate(b.date, 12 * b.garantie); }
     enfiler({ op: 'call', action: 'inv-save', payload: { row: b.row, attendu: att, bien: champs }, after: 'bien', id: b.id });
   } else {
@@ -1158,6 +1162,7 @@ function supprimerBien() {
   const b = S.d.inventaire.find(x => x.id === f.id); fermer(); if (!b) return;
   S.d.inventaire = S.d.inventaire.filter(x => x !== b);
   if (!b.row) retirerEnAttente('bien', b.id);
+  if (S.facAttente.has(b.id)) { facTous().then(L => Promise.all((L || []).filter(e => e.id === b.id).map(e => facOter(e.uid)))).catch(() => {}).then(() => { S.facAttente.delete(b.id); rendre(true); }); }   // 1.10 (R1) : sa facture en attente part avec lui
   if (b.row) enfiler({ op: 'call', action: 'inv-del', payload: { row: b.row, attendu: { objet: b.srvObjet || b.objet } } });
   rendre(true); toast('Retiré de l\'inventaire');
 }
@@ -1288,24 +1293,42 @@ async function ajouterFacture(file) {
     else return toast('Format non pris en charge : une photo ou un PDF.', 'OK');
   } catch (e) { return toast('Fichier illisible sur ce téléphone.', 'OK'); }
   if (data.length * 0.75 > FAC_MAX) return toast('Facture trop lourde (4 Mo au plus).', 'OK');
-  const e = { uid: nouvelUid(), t: Date.now(), id: b.id, objet: b.srvObjet || b.objet, type, data, remplacer: p.remplacer };
+  const e = { uid: nouvelUid(), t: Date.now(), id: b.id, row: b.row || null, sig: sigBien(b), objet: b.srvObjet || b.objet, type, data, remplacer: p.remplacer };   // 1.10 (carnet-code R1) : la ligne voyage avec la facture
   try { await facMettre(e); } catch (err) { return toast('Impossible de garder la facture sur le téléphone : ' + ((err && err.message) || 'mémoire pleine'), 'OK'); }
   S.facAttente.add(b.id); toast(navigator.onLine === false || !b.row ? '📄 Facture gardée · elle part dès que possible' : '📄 Envoi de la facture…');
   if (S.form && S.form.mode === 'bien' && S.form.id === b.id) ouvrirBien(b.id);
   rendre(true); pomperFactures();
 }
+/* 1.10 (carnet-code R1) : à quel bien va cette facture ? Par sa ligne (gardée avec la facture, décalée comme les autres envois),
+   sinon par l'identifiant d'un bien neuf, sinon par le nom SEULEMENT s'il est unique. Dans le doute : rien n'est envoyé. */
+const sigBien = b => [b.piece, b.marque, b.prix].map(v => norm(String(v == null ? '' : v))).join('|');
+function bienDeFacture(e) {
+  const L = S.d.inventaire, nom = x => norm(x.srvObjet || x.objet);
+  if (e.row) { const b = L.find(x => x.row === e.row && (nom(x) === norm(e.objet) || (x.id === e.id && !/^b\d+$/.test(e.id)))); if (b) return b; }
+  if (!e.row) { const b = L.find(x => x.id === e.id); if (b) return b.row ? b : 'attendre'; }   // bien neuf (identifiant tiré au hasard) : sa ligne, ou on attend qu'il arrive au fichier
+  let memes = L.filter(x => x.row && nom(x) === norm(e.objet));
+  if (memes.length > 1 && e.sig) memes = memes.filter(x => sigBien(x) === e.sig);   // homonymes : départagés par la pièce, la marque et le prix
+  return memes.length === 1 ? memes[0] : null;
+}
+function facMaj(f) { return (S.facMajP = (S.facMajP || Promise.resolve()).then(async () => { try { const L = await facTous(); for (const e of L || []) if (f(e)) await facMettre(e); } catch (err) {} })); }   // à la file : pomperFactures attend la fin
 async function pomperFactures() {
   if (S.facBusy || !S.d || !S.key || ESSAI || FIGE) return;
+  S.facBusy = true; let encore = false;   // 1.10 (carnet-code) : posé tout de suite, deux envois ne partent jamais ensemble
+  try { await S.facMajP; encore = await pomperFacturesUne(); } catch (e) {} finally { S.facBusy = false; }
+  if (encore) pomperFactures();
+}
+async function pomperFacturesUne() {
   let L; try { L = await facTous(); } catch (e) { return; }
   S.facAttente = new Set((L || []).map(x => x.id)); if (!L || !L.length) return;
+  if (S.queue.some(o => o.after === 'bien' || /^inv-/.test(o.action || ''))) return;   // 1.10 (R1) : les biens d'abord (lignes et noms à jour), la facture ensuite
   const e = L.sort((a, b) => a.t - b.t)[0];
-  const b = S.d.inventaire.find(x => x.id === e.id && norm(x.srvObjet || x.objet) === norm(e.objet)) || S.d.inventaire.find(x => norm(x.srvObjet || x.objet) === norm(e.objet));
-  if (!b) { await facOter(e.uid).catch(() => {}); noterRefus('Facture « ' + e.objet + ' »', 'bien introuvable (supprimé ou renommé ?)'); toast('Facture non envoyée : le bien « ' + e.objet + ' » n\'existe plus', 'OK'); return pomperFactures(); }
-  if (!b.row) return;   // pas encore de ligne dans le fichier : on attend (elle arrive avec la création du bien)
-  S.facBusy = true; let res;
+  const b = bienDeFacture(e);
+  if (b === 'attendre') return;
+  if (!b) { await facOter(e.uid).catch(() => {}); noterRefus('Facture « ' + e.objet + ' »', 'bien introuvable (supprimé ou renommé ?)'); toast('Facture non envoyée : le bien « ' + e.objet + ' » n\'existe plus', 'OK'); return true; }
+  let res;
   try { res = await api('facture', { row: b.row, attendu: { objet: b.srvObjet || b.objet }, type: e.type, fichier: e.data, remplacer: !!e.remplacer }, e.uid, 90000); }
-  catch (err) { S.facBusy = false; setTimeout(pomperFactures, 30000); return; }   // réseau : la facture reste dans le téléphone
-  S.facBusy = false;
+  catch (err) { S.facCoupures = (S.facCoupures || 0) + 1; setTimeout(pomperFactures, Math.min(600000, 30000 * 2 ** (S.facCoupures - 1))); return; }   // réseau : la facture reste dans le téléphone ; 1.10 (R5) : délai qui double
+  S.facCoupures = 0;
   if (res.ok) {
     await facOter(e.uid).catch(() => {});
     if (res.facture) { b.facture = res.facture; if (res.factureLabel) b.factureLabel = res.factureLabel; }
@@ -1313,7 +1336,7 @@ async function pomperFactures() {
     if (lu) { const X = LS.get('lectures', {}); X[norm(b.srvObjet || b.objet)] = { prix: lu.prix || '', date: lu.date || '', magasin: lu.magasin || '', t: Date.now() }; LS.set('lectures', X); }
     sauver(); toast('📄 Facture rangée dans le Drive' + (res.remplacee === false ? ' (l\'ancien lien est gardé)' : '') + (lu ? ' · valeurs lues à vérifier dans la fiche' : ''));
     S.facAttente.delete(b.id); if (S.form && S.form.mode === 'bien' && S.form.id === b.id) ouvrirBien(b.id);
-    rendre(true); return pomperFactures();
+    rendre(true); return true;
   }
   if (res.error === 'CLE') return;
   e.essais = (e.essais || 0) + 1; e.t0 = e.t0 || Date.now();
@@ -1322,7 +1345,7 @@ async function pomperFactures() {
     setTimeout(pomperFactures, Math.min(300000, 20000 * e.essais)); return;   // passager, ligne qui a bougé, ou script pas encore à jour : on garde 7 jours
   }
   await facOter(e.uid).catch(() => {}); noterRefus('Facture « ' + e.objet + ' »', res.message || res.error || 'refusée');
-  toast('Facture non enregistrée : ' + (res.message || 'erreur'), 'OK'); S.facAttente.delete(b.id); rendre(true); pomperFactures();
+  toast('Facture non enregistrée : ' + (res.message || 'erreur'), 'OK'); S.facAttente.delete(b.id); rendre(true); return true;
 }
 /* valeurs lues sur la facture : proposées, jamais appliquées sans « Enregistrer » ; une valeur déjà saisie n'est remplacée que par « Utiliser » */
 function lectureDe(b) { return LS.get('lectures', {})[norm(b.srvObjet || b.objet)] || null; }
