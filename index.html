@@ -699,7 +699,7 @@ function apresAppel(op, res) {
 function rendre(silencieux) {
   if (!S.d) { $('#main').innerHTML = '<div class="empty">Chargement du carnet…</div>'; return; }
   rafraichirEtats();
-  // 1.9.6 : 4e onglet = Inventaire, ou Contacts pour un carnet sans inventaire (Carla) ; caché s'il n'y a ni l'un ni l'autre
+  // 1.9.6 : 4e onglet = Inventaire, ou Contacts pour un carnet sans inventaire (T4) ; caché s'il n'y a ni l'un ni l'autre
   const t4 = $('#tab4'), q4 = mod('inventaire') ? 'inventaire' : mod('contacts') ? 'contacts' : '';
   if (t4) {
     t4.hidden = !q4;
