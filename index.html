@@ -665,12 +665,13 @@ async function pomper() {
     S.queue.shift();
     if (op.op === 'fait') { const h = op.h || S.d.historique.find(x => x.id === op.id); if (h && !h.row) { S.d.historique = S.d.historique.filter(x => x !== h); S.d.entretien.forEach(recalc); } }
     toast('Pas enregistré dans le fichier : ' + (res.message || 'erreur') + (S.queue.length ? ' · les autres saisies continuent' : ''), 'OK');
-    const R = LS.get('refus', []); R.unshift({ t: Date.now(), quoi: op.op === 'fait' ? 'Passage « ' + ((op.h || {}).element || '') + ' »' : (op.action || op.op), pourquoi: res.message || res.error || 'erreur' }); LS.set('refus', R.slice(0, 20));   // 1.10 : gardé pour la page Santé
+    const R = LS.get('refus', []); R.unshift({ t: Date.now(), quoi: libelleOp(op), pourquoi: res.message || res.error || 'erreur' }); LS.set('refus', R.slice(0, 20));   // 1.10 : gardé pour la page Santé
     sauver(); rendre(true); S.lastFetch = 0;
     if (S.queue.length) pomper(); else rafraichir(true);
     return;
   }
   S.queue.shift(); S.aRelire = true;
+  if (op.after === 'bien' && S.facAttente.has(op.id)) setTimeout(pomperFactures, 0);   // 1.10 : la facture d'un bien neuf part dès que le bien a sa ligne
   if (res.tache && op.after !== 'tache') { const t = S.d.entretien.find(x => x.element === res.tache.element); if (t && !S.queue.some(o => o.op === 'fait' || o.op === 'maj' || (o !== op && o.after === 'tache' && o.id === t.id))) Object.assign(t, res.tache); }   // 1.9.5 : les envois de tâche sont gérés par apresAppel
   sauver(); rendre(true); pomper();
 }
@@ -712,12 +713,18 @@ function rendre(silencieux) {
   const T = { bord: [nomCarnet(), 'Point du ' + frLong(today())], entretien: ['Entretien', 'Une tâche faite ? Appuie sur FAIT.'], histo: ['Historique', 'Tous les passages notés'], contacts: ['Contacts', 'Artisans, syndic, SAV…'], inventaire: ['Inventaire', (EST_T3 ? 'Assurance MAIF · biens' : 'Biens') + ', factures, photos'] }[S.tab];
   $('#htitle').textContent = T[0]; $('#hsub').textContent = (DEFAUT || (FIGE && !FIGE.id) || S.tab === 'bord' ? '' : '📒 ' + nomCarnet() + ' · ') + T[1];   // 1.9 : on voit toujours dans quel carnet on est
   const y = scrollY;
-  $('#main').innerHTML = `<div class="view">${({ bord: vBord, entretien: vEntretien, histo: vHisto, inventaire: vInventaire, contacts: vContacts })[S.tab]()}</div>`;
+  $('#main').innerHTML = `<div class="view">${banniere()}${({ bord: vBord, entretien: vEntretien, histo: vHisto, inventaire: vInventaire, contacts: vContacts })[S.tab]()}</div>`;
   if (silencieux) scrollTo(0, y);
   if (!silencieux) LS.set('tab', S.tab);
   clearTimeout(S.trT); S.trT = setTimeout(verifierTrophees, 600);
 }
 
+/* 1.10 (avocat, carnet-utilisateur) : un vrai souci se voit sur tous les onglets (pas au premier lancement ni après une simple absence) */
+function banniere() {
+  if (FIGE || ESSAI) return '';
+  const alerte = sante().pb.filter(x => !/^Aucun échange réussi/.test(x))[0];
+  return alerte ? `<div class="sante v-rouge tap" data-act="sante" role="button" style="margin-bottom:10px"><span class="voyant v-rouge"></span><div><b>Le carnet a un souci</b><div class="desc">${esc(alerte)} Touche pour voir quoi faire.</div></div></div>` : '';
+}
 /* ---------- BORD ---------- */
 /* 1.9.6 : liste des contacts (tableau de bord du T3, ou onglet Contacts d'un carnet sans inventaire) */
 function listeContacts() {
@@ -733,8 +740,7 @@ function vBord() {
   const H = histo(), m0 = today().slice(0, 7), an = addDays(today(), -365);
   const ceMois = H.filter(h => h.date.slice(0, 7) === m0).length, sur12 = H.filter(h => h.date > an).length;
   const val = valeurMobilier(), pf = S.d.plafond || (EST_T3 ? 28000 : 0), pct = pf ? Math.round(100 * val / pf) : 0;   // 1.9.3 : pas de plafond inventé hors T3
-  const sa = FIGE || ESSAI ? null : sante(), alerte = sa && sa.pb.filter(x => !/^Aucun échange réussi avec/.test(x))[0];   // 1.10 : un vrai souci se voit dès l'accueil (pas au tout premier lancement)
-  let h = (alerte ? `<div class="sante v-rouge tap" data-act="sante" role="button" style="margin-bottom:10px"><span class="voyant v-rouge"></span><div><b>Le carnet a un souci</b><div class="desc">${esc(alerte)} Touche pour voir.</div></div></div>` : '') + (ESSAI ? `<div class="note" style="margin-bottom:10px">🧪 <b>Carnet d'essai</b> : données inventées, rien ne quitte ce téléphone. Note un passage, ajoute un bien, essaie tout.<div class="btnrow" style="margin-top:8px"><button class="mini" data-act="essai-zero">Recommencer l'essai</button><button class="mini" data-act="essai-quitter">Quitter l'essai</button></div></div>` : '') + carteAffiche() + carteMotivation() + `<div class="sec"><h2>Où en est le carnet</h2></div>
+  let h = (ESSAI ? `<div class="note" style="margin-bottom:10px">🧪 <b>Carnet d'essai</b> : données inventées, rien ne quitte ce téléphone. Note un passage, ajoute un bien, essaie tout.<div class="btnrow" style="margin-top:8px"><button class="mini" data-act="essai-zero">Recommencer l'essai</button><button class="mini" data-act="essai-quitter">Quitter l'essai</button></div></div>` : '') + carteAffiche() + carteMotivation() + `<div class="sec"><h2>Où en est le carnet</h2></div>
   <div class="kpis">
     <button class="kpi k-red" data-act="etat" data-e="EN RETARD"><span class="lab">En retard</span><span class="val">${ret}</span><span class="sub">à faire maintenant</span></button>
     <button class="kpi k-yel" data-act="etat" data-e="BIENTÔT"><span class="lab">Sous 30 jours</span><span class="val">${bt}</span><span class="sub">à caler dans l'agenda</span></button>
@@ -765,7 +771,7 @@ function vBord() {
   }).join('') + '</div>';
   // contacts : sur le tableau de bord seulement s'ils n'ont pas leur propre onglet
   if (mod('contacts') && mod('inventaire')) h += listeContacts();
-  if (ESSAI) h += `<div class="foot">Carnet d'essai · tout reste sur ce téléphone</div>`; else if (S.queue.some(o => !o.facultatif)) h += `<div class="foot">⏳ ${S.queue.filter(o => !o.facultatif).length} saisie(s) en attente du réseau</div>`; else h += `<div class="foot">Fichier synchronisé · ${S.d.maj ? new Date(S.d.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>`;
+  if (ESSAI) h += `<div class="foot">Carnet d'essai · tout reste sur ce téléphone</div>`; else if (S.queue.some(o => !o.facultatif) || S.facAttente.size) h += `<div class="foot">⏳ ${S.queue.filter(o => !o.facultatif).length + S.facAttente.size} saisie(s) en attente du réseau</div>`; else h += `<div class="foot">Fichier synchronisé · ${S.d.maj ? new Date(S.d.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>`;
   return h;
 }
 function ligneTache(t, compact) {
@@ -1045,10 +1051,10 @@ function ouvrirBien(id) {
     ${b.remarque ? `<div class="note">${esc(b.remarque)}</div>` : ''}
     ${estLotJeux(b) && (S.d.jeux || []).length ? `<button class="go sec2" data-act="ludo">🎲 Voir la ludothèque (${S.d.jeux.filter(j => j.assure).length})</button>` : ''}
     <div class="btnrow">
-      ${b.facture ? `<a class="go sec2" href="${hrefSur(b.facture)}" target="_blank" rel="noopener">${esc(b.factureLabel || '📄 Facture')}</a>` : `<span class="go sec2" style="opacity:.45">Pas de facture</span>`}
+      ${b.facture ? `<a class="go sec2" href="${hrefSur(b.facture)}" target="_blank" rel="noopener">${esc(b.factureLabel || '📄 Facture')}</a>` : facOk() ? '' : `<span class="go sec2" style="opacity:.45">Pas de facture</span>`}
       ${b.photo ? `<a class="go sec2" href="${hrefSur(b.photo)}" target="_blank" rel="noopener">${esc(b.photoLabel || '📁 Photos')}</a>` : `<span class="go sec2" style="opacity:.45">Aucune photo</span>`}
     </div>
-    ${facOk() ? `<button class="go sec2" data-act="facture" ${b.row ? '' : 'disabled'}>${S.facAttente.has(b.id) ? '⏳ Facture en attente d\'envoi' : b.facture ? '📄 Remplacer la facture' : '📄 Ajouter la facture'}</button>` : ''}
+    ${facOk() ? `<button class="go sec2" data-act="facture">${S.facAttente.has(b.id) ? '⏳ Facture en attente d\'envoi' : b.facture ? '📄 Remplacer la facture' : '📄 Ajouter la facture'}</button>` : ''}
     ${lectureHtml(b)}
     <button class="go ${b.maif ? 'maifon' : 'sec2'}" data-act="maif" ${b.row ? '' : 'disabled'}>${b.maif ? '✓ Dans le dossier ' + AS_DE + ' (retirer)' : '🛡 Ajouter au dossier ' + AS_DE}</button>
     <div id="photoBox"></div>
@@ -1266,7 +1272,7 @@ const facTous = () => facTx('readonly', st => st.getAll()), facMettre = e => fac
 const lireDataUrl = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsDataURL(f); });
 function noterRefus(quoi, pourquoi) { const R = LS.get('refus', []); R.unshift({ t: Date.now(), quoi, pourquoi }); LS.set('refus', R.slice(0, 20)); }
 function choisirFacture() {
-  const b = S.d.inventaire.find(x => x.id === (S.form || {}).id); if (!b || !b.row) return;
+  const b = S.d.inventaire.find(x => x.id === (S.form || {}).id); if (!b) return;   // 1.10 : bien pas encore arrivé au fichier : la facture attend sa ligne
   if (S.facAttente.has(b.id)) return toast('Une facture de ce bien attend déjà le réseau : elle partira toute seule.');
   if (b.facture && !confirm('Ce bien a déjà une facture (' + (b.factureLabel || 'lien') + ').\n\nLa remplacer par la nouvelle ? L\'ancienne reste dans le Drive ou dans Gmail.')) return;
   S.facPour = { id: b.id, remplacer: !!b.facture }; $('#facIn').value = ''; $('#facIn').click();
@@ -1276,7 +1282,7 @@ async function ajouterFacture(file) {
   let type, data;
   try {
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')) {
-      if (file.size > FAC_MAX) return toast('PDF trop lourd (' + mo(file.size) + ') : 4 Mo au plus. Astuce : prends plutôt le ticket en photo.', 'OK');
+      if (file.size > FAC_MAX) return toast('PDF trop lourd (' + mo(file.size) + ', plus de 4 Mo). Astuce : prends plutôt le ticket en photo.', 'OK');
       type = 'application/pdf'; data = await lireDataUrl(file);
     } else if (/^image\//.test(file.type || '')) { type = 'image/jpeg'; data = await compresser(file, 2000, 0.85); }
     else return toast('Format non pris en charge : une photo ou un PDF.', 'OK');
@@ -1284,7 +1290,7 @@ async function ajouterFacture(file) {
   if (data.length * 0.75 > FAC_MAX) return toast('Facture trop lourde (4 Mo au plus).', 'OK');
   const e = { uid: nouvelUid(), t: Date.now(), id: b.id, objet: b.srvObjet || b.objet, type, data, remplacer: p.remplacer };
   try { await facMettre(e); } catch (err) { return toast('Impossible de garder la facture sur le téléphone : ' + ((err && err.message) || 'mémoire pleine'), 'OK'); }
-  S.facAttente.add(b.id); toast('📄 Facture gardée · elle part dès que possible');
+  S.facAttente.add(b.id); toast(navigator.onLine === false || !b.row ? '📄 Facture gardée · elle part dès que possible' : '📄 Envoi de la facture…');
   if (S.form && S.form.mode === 'bien' && S.form.id === b.id) ouvrirBien(b.id);
   rendre(true); pomperFactures();
 }
@@ -2026,7 +2032,7 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
   if (mod('contacts')) h += bloc('Les contacts', [['📇 Contacts', (mod('inventaire') ? 'Sur l\'accueil' : 'Dans l\'onglet Contacts') + ' : plombier, SAV, syndic… Les boutons appellent ou écrivent directement. Toucher un contact permet de le modifier ; le supprimer demande deux appuis.']]);
   h += bloc('Sans réseau', [
     ['📶 Hors connexion', 'Tout se note même sans réseau (cave, salle de bain). Le point en haut indique l\'envoi en cours ; les saisies partent seules au retour du réseau, sans doublon ni perte.'],
-    ['⚙️ Réglages', 'L\'état du mail, le nombre de saisies en attente, la version de l\'appli, et le bouton pour actualiser.']
+    ['⚙️ Réglages', 'L\'état du mail, le nombre de saisies en attente, la version de l\'appli, et le bouton pour actualiser. « 🩺 Santé du carnet » : voyant vert (tout va bien), orange (à surveiller, par exemple des saisies qui attendent le réseau) ou rouge (quelque chose coince) ; en rouge, une bannière apparaît en haut de l\'appli : touche-la pour voir quoi faire.']
   ]);
   h += bloc('Partage et autres carnets', [
     ['📤 Partager', 'Réglages › « Partager le lien de ce carnet » : envoie le lien par message, et la clé d\'accès dans un autre message (le carnet d\'essai, lui, n\'a pas de clé). Le lien ouvre le carnet sur l\'autre téléphone, la clé le déverrouille.'],
@@ -2056,7 +2062,7 @@ function ouvrirReglages() {
       <div>Mail d'échéance</div><div>${sv.mailPause ? (EST_T3 ? '⏸ en pause tant que le fichier est chez Théo' : '⏸ en pause pour l\'instant') : sv.mailActif ? '✅ actif · une seule fois par tâche, le matin de son échéance' : ESSAI ? 'aucun mail dans le carnet d\'essai' : EST_T3 ? '⚠️ inactif : lance « installer » dans Apps Script' : '⚠️ inactif'}</div>
       <div>Envoyé à</div><div>${esc(sv.destinataire || '—')}</div>
       <div>Dernier mail</div><div class="mono">${sv.dernierMail ? new Date(sv.dernierMail).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'aucun pour l\'instant'}</div>
-      <div>Écritures</div><div>${S.queue.filter(o => !o.facultatif).length ? S.queue.filter(o => !o.facultatif).length + ' en attente d\'envoi' : 'tout est enregistré'}</div>
+      <div>Écritures</div><div>${S.queue.filter(o => !o.facultatif).length + S.facAttente.size ? (S.queue.filter(o => !o.facultatif).length + S.facAttente.size) + ' en attente d\'envoi' : 'tout est enregistré'}</div>
       <div>Version</div><div class="mono">app ${VERSION} · api ${esc(sv.version || '?')}</div>
     </div>
     ${FIGE || ESSAI ? '' : `<div class="list" style="margin:8px 0"><div class="item tap" data-act="sante"><span>🩺</span><div class="grow"><div class="ttl">Santé du carnet</div><div class="desc">Versions, dernier contact avec le script, saisies en attente, hors connexion</div></div><span class="voyant v-${sante().niveau}"></span></div></div>`}
@@ -2081,22 +2087,37 @@ function ouvrirReglages() {
 const quand = t => { const d = new Date(t); return d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); };
 const ilya = t => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'à l\'instant' : m < 60 ? 'il y a ' + m + ' min' : m < 2880 ? 'il y a ' + Math.round(m / 60) + ' h' : 'il y a ' + Math.round(m / 1440) + ' jours'; };
 const heureOp = o => o.t || parseInt(String(o.uid || '').slice(0, 8), 36) || 0;   // saisies d'avant la 1.10 : l'heure est au début de l'identifiant
+/* 1.10 : nom lisible d'une saisie (page Santé) */
+function libelleOp(op) {
+  const p = op.payload || {}, nom = x => x ? ' « ' + String(x).slice(0, 40) + ' »' : '';
+  if (op.op === 'fait') return 'Passage' + nom((op.h || {}).element) + ((op.h || {}).date ? ' du ' + fr(op.h.date) : '');
+  if (op.op === 'annuler') return 'Annulation d\'un passage';
+  const a = op.action || op.op || '';
+  if (/^inv-/.test(a)) return 'Fiche du bien' + nom(p.objet || (p.attendu || {}).objet);
+  if (/^contact-/.test(a)) return 'Contact' + nom(p.nom || p.pourquoi);
+  if (/^conso-/.test(a)) return 'Consommable' + nom(p.article);
+  if (/^tache-/.test(a)) return 'Tâche' + nom(p.element || p.nouveau);
+  if (/^passage-/.test(a)) return 'Passage modifié';
+  if (/^jeu-/.test(a)) return 'Trophées et réglages du jeu';
+  return 'Saisie (' + a + ')';
+}
 function sante() {
   const ok = LS.get('contactOk', 0), ko = LS.get('contactKO', null), q = (S.queue || []).filter(o => !o.facultatif);
   const vieille = q.reduce((m, o) => Math.min(m, heureOp(o) || Date.now()), Date.now()), j = ms => ms / 864e5;
   const pb = [], av = [];
   if (!ok) pb.push('Aucun échange réussi avec le script sur ce téléphone.');
-  else if (j(Date.now() - ok) > 14) pb.push('Aucun échange réussi depuis plus de 14 jours.');
-  else if (j(Date.now() - ok) > 2) av.push('Dernier échange réussi ' + ilya(ok) + '.');
+  else if (j(Date.now() - ok) > 2) av.push('Dernier échange réussi ' + ilya(ok) + '.');   // 1.10 (carnet-utilisateur) : ne pas ouvrir l'appli 15 jours est normal : orange, jamais rouge
   if (ko && ko.why === 'clé refusée' && ko.t > ok) pb.push('Le script a refusé la clé.');
   else if (ko && ko.t > ok) av.push('Dernier essai raté (' + ko.why + ') ' + ilya(ko.t) + '.');
   const vm = Date.parse(((S.d && S.d.serveur) || {}).dernierPassage || '');
   if (vm && j(Date.now() - vm) > 2 && !((S.d.serveur || {}).mailPause)) av.push('La vérification du matin (mail d\'échéance) n\'a pas tourné depuis ' + Math.floor(j(Date.now() - vm)) + ' jours.');
-  const refus = LS.get('refus', []).filter(r => j(Date.now() - r.t) < 7);
-  if (refus.length) pb.push(refus.length + ' saisie' + (refus.length > 1 ? 's refusées' : ' refusée') + ' par le fichier cette semaine (détail plus bas).');
+  const refus = LS.get('refus', []).filter(r => j(Date.now() - r.t) < 7), vu = LS.get('refusVu', 0), nonVus = refus.filter(r => r.t > vu);
+  if (nonVus.length) pb.push(nonVus.length + ' saisie' + (nonVus.length > 1 ? 's refusées' : ' refusée') + ' par le fichier.');
+  const nf = S.facAttente ? S.facAttente.size : 0;   // 1.10 : une facture en attente compte aussi
+  if (nf) av.push(nf + ' facture' + (nf > 1 ? 's attendent' : ' attend') + ' le réseau.');
   if (q.length && j(Date.now() - vieille) > 3) pb.push(q.length + ' saisie' + (q.length > 1 ? 's attendent' : ' attend') + ' depuis plus de 3 jours.');
   else if (q.length) av.push(q.length + ' saisie' + (q.length > 1 ? 's attendent' : ' attend') + ' le réseau.');
-  return { niveau: pb.length ? 'rouge' : av.length ? 'orange' : 'vert', pb, av, ok, ko, q, vieille, refus };
+  return { niveau: pb.length ? 'rouge' : av.length ? 'orange' : 'vert', pb, av, ok, ko, q, vieille, refus, nonVus, nf };
 }
 async function ouvrirSante(test) {
   S.form = { mode: 'sante' };
@@ -2112,10 +2133,14 @@ async function ouvrirSante(test) {
       ${s.ko && s.ko.t > s.ok ? `<div>Dernier essai raté</div><div>${quand(s.ko.t)} · ${esc(s.ko.why)}</div>` : ''}
       <div>Saisies en attente</div><div>${s.q.length ? s.q.length + ' · la plus ancienne du ' + quand(s.vieille) : 'aucune : tout est enregistré'}</div>
       <div>Hors connexion</div><div>${cache}</div>
-      <div>Données du téléphone</div><div>${S.persiste ? '🔒 protégées (le téléphone ne les efface pas)' : 'non protégées : le téléphone peut les effacer s\'il manque de place'}</div>
+      <div>Données du téléphone</div><div>${S.persiste ? '🔒 protégées (le téléphone ne les efface pas)' : 'pas protégées : si le téléphone manque de place, il peut effacer la copie (ce qui est déjà envoyé reste dans le fichier)'}</div>
       ${sv.dernierPassage ? `<div>Vérification du matin</div><div>${quand(Date.parse(sv.dernierPassage))} · ${ilya(Date.parse(sv.dernierPassage))}</div>` : ''}
     </div>
+    ${s.q.length ? `<div class="lbl">Saisies qui attendent le réseau</div><div class="list">${s.q.slice(0, 8).map(o => `<div class="item"><span>⏳</span><div class="grow"><div class="ttl">${esc(libelleOp(o))}</div><div class="desc">notée ${quand(heureOp(o) || Date.now())}</div></div></div>`).join('')}</div>` : ''}
+    ${s.niveau === 'rouge' ? `<div class="note" style="margin:10px 0">Que faire : ouvre l'appli avec le wifi et attends le point vert. Si c'est encore rouge demain, envoie une capture de cette page.</div>` : ''}
+    ${!S.persiste && navigator.storage && navigator.storage.persist ? '<button class="go sec2" data-act="sante-proteger">🔒 Protéger les données du téléphone</button>' : ''}
     ${s.refus.length ? `<div class="lbl">Saisies refusées par le fichier (7 jours)</div><div class="list">${s.refus.map(r => `<div class="item"><span>⚠️</span><div class="grow"><div class="ttl">${esc(r.quoi)}</div><div class="desc">${quand(r.t)} · ${esc(r.pourquoi)}</div></div></div>`).join('')}</div>` : ''}
+    ${s.nonVus.length ? '<button class="go sec2" data-act="sante-vu">✓ J\'ai vu (éteindre l\'alerte)</button>' : ''}
     <div id="santeTest"></div>
     <button class="go" data-act="sante-test">🔌 Tester la connexion</button>
     <button class="go sec2" data-act="gear">‹ Réglages</button>`); };
@@ -2140,7 +2165,7 @@ async function testerConnexion() {
       if (!S.queue.length) { charger(r.data); rendre(true); }   // même chose qu'« Actualiser »
       S.lastFetch = Date.now(); setSync('ok');
     } else msg = r.error === 'CLE' ? '❌ Le script répond mais refuse la clé : Réglages › « Changer de clé d\'accès ».' : '❌ Le script répond avec une erreur : ' + esc(r.message || r.error);
-  } catch (e) { msg = navigator.onLine === false ? '📴 Pas de réseau sur le téléphone : les saisies attendent, rien n\'est perdu.' : '❌ Pas de réponse du script (' + esc(e && e.name === 'AbortError' ? 'délai de 30 s dépassé' : 'connexion impossible') + ').'; }
+  } catch (e) { msg = navigator.onLine === false ? '📴 Pas de réseau sur le téléphone : les saisies attendent, rien n\'est perdu.' : '❌ Pas de réponse du script (' + esc(e && e.name === 'AbortError' ? 'délai de 30 s dépassé' : 'connexion impossible') + ') : les saisies attendent, rien n\'est perdu. Réessaie avec le wifi.'; }
   if (S.form && S.form.mode === 'sante') { await ouvrirSante(); const b = box(); if (b) b.innerHTML = `<div class="note">${msg}</div>`; }
 }
 
@@ -2368,6 +2393,8 @@ document.addEventListener('click', ev => {
     case 'aide': ouvrirAide(); break;
     case 'aide-r': ouvrirAide('reglages'); break;
     case 'sante': ouvrirSante(); break;
+    case 'sante-vu': LS.set('refusVu', Date.now()); ouvrirSante(); rendre(true); break;
+    case 'sante-proteger': try { navigator.storage.persist().then(p => { S.persiste = !!p; toast(p ? '🔒 Données protégées' : 'Le téléphone a refusé (il le décide seul) : rien n\'est perdu pour autant', 'OK'); ouvrirSante(); }).catch(() => {}); } catch (e) {} break;
     case 'sante-test': testerConnexion(); break;
     case 'aff-prev': affNav(-1); break;
     case 'aff-next': affNav(1); break;
@@ -2445,8 +2472,8 @@ if (ESSAI && !S.key) { S.key = 'essai'; LS.set('key', 'essai'); }
 if (!S.key || !apiUrl()) verrouiller(); else { rendre(); rafraichir(true); pomper(); }
 if (CARNET_PROPOSE) proposerCarnet();   // 1.9 : lien d'un carnet inconnu → on demande avant d'ouvrir
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-// 1.10 (avocat) : demander au téléphone de ne pas effacer les données de l'appli quand il manque de place
-try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { S.persiste = !!p; }).catch(() => {}); } catch (e) {}
+// 1.10 (avocat) : savoir si le téléphone protège les données ; la demande se fait par un bouton de la page Santé (Firefox affiche une question)
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => { S.persiste = !!p; }).catch(() => {}); } catch (e) {}
 </script>
 </body>
 </html>
