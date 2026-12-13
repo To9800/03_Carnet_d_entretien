@@ -104,7 +104,7 @@ main{padding:14px 14px 0}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;margin:0 -14px;padding-left:14px;padding-right:14px}
 .chips::-webkit-scrollbar{display:none}
 .chips.wrap{flex-wrap:wrap;margin:0;padding:2px 0 6px;overflow:visible}
-.chip{flex:none;font-family:var(--t);font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:20px;padding:5px 11px 4px;background:var(--paper);white-space:nowrap}
+.chip{flex:none;min-height:36px;display:inline-flex;align-items:center;font-family:var(--t);font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:20px;padding:5px 11px 4px;background:var(--paper);white-space:nowrap}
 .chip.on{background:var(--enc);color:var(--yel)}
 .chip small{font-family:var(--m);font-size:10.5px;opacity:.7;margin-left:3px}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:3px;white-space:nowrap;line-height:1.35}
@@ -115,7 +115,7 @@ main{padding:14px 14px 0}
 .badge.star{border-color:var(--grn);color:var(--grn);font-weight:700;background:var(--okbg)}
 
 /* ---------- boutons ---------- */
-.fait{flex:none;font-family:var(--t);font-weight:500;letter-spacing:1px;font-size:13px;background:var(--enc);color:var(--yel);padding:9px 11px 8px;border-radius:4px;display:flex;align-items:center;gap:5px}
+.fait{flex:none;min-height:44px;font-family:var(--t);font-weight:500;letter-spacing:1px;font-size:13px;background:var(--enc);color:var(--yel);padding:9px 11px 8px;border-radius:4px;display:flex;align-items:center;gap:5px}
 .fait:active{transform:scale(.96)}
 .fait .i{width:16px;height:16px;stroke-width:2.6}
 .go{display:block;width:100%;font-family:var(--t);font-weight:700;font-size:16px;letter-spacing:1.5px;text-transform:uppercase;background:var(--enc);color:var(--yel);padding:14px;border-radius:4px;text-align:center;margin-top:12px}
@@ -138,7 +138,7 @@ main{padding:14px 14px 0}
 .prog .lab{font-family:var(--t);font-size:12px;letter-spacing:1px;color:var(--yel);text-transform:uppercase}
 .prog .et{font-family:var(--m);font-size:13px;margin-top:4px}
 .prog .gauge>i{transition:width .6s}
-.prog .stop{display:block;width:100%;margin-top:12px;padding:9px;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:4px;color:#fff;font-family:var(--t);font-size:12.5px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
+.prog .stop{display:block;width:100%;min-height:44px;margin-top:12px;padding:9px;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:4px;color:#fff;font-family:var(--t);font-size:12.5px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
 .prog .stop.conf{background:var(--red);border-color:var(--red)}
 .prog .stop:disabled{opacity:.5}
 .prog .gauge.run>i{background-image:repeating-linear-gradient(-45deg,var(--yel) 0 8px,#d9a200 8px 16px);background-size:23px 23px;animation:stripes 1s linear infinite}
@@ -529,7 +529,8 @@ function recalc(t) { // recalcule une tâche à partir de l'historique local (co
   t.etat = etatDe(t);
 }
 function rafraichirEtats() { if (!S.d) return; S.d.entretien.forEach(t => { t.jours = t.prochain ? diffJ(t.prochain, today()) : null; t.etat = etatDe(t); }); }
-const ordreUrg = (a, b) => (a.prochain || '0000') < (b.prochain || '0000') ? -1 : (a.prochain || '0000') > (b.prochain || '0000') ? 1 : 0;
+const RANG_ETAT = { 'EN RETARD': 0, 'BIENTÔT': 1, 'À PLANIFIER': 2 };   // 1.10 (carnet-utilisateur) : une tâche en retard passe devant une tâche jamais faite
+const ordreUrg = (a, b) => ((RANG_ETAT[a.etat] ?? 3) - (RANG_ETAT[b.etat] ?? 3)) || ((a.prochain || '0000') < (b.prochain || '0000') ? -1 : (a.prochain || '0000') > (b.prochain || '0000') ? 1 : 0);
 const valeurMobilier = () => S.d.inventaire.filter(x => x.categorie !== 'Travaux').reduce((s, x) => s + (Number(x.prix) || 0), 0);
 const histo = () => S.d.historique.filter(x => !x.deleted);
 
@@ -732,7 +733,8 @@ function vBord() {
   const H = histo(), m0 = today().slice(0, 7), an = addDays(today(), -365);
   const ceMois = H.filter(h => h.date.slice(0, 7) === m0).length, sur12 = H.filter(h => h.date > an).length;
   const val = valeurMobilier(), pf = S.d.plafond || (EST_T3 ? 28000 : 0), pct = pf ? Math.round(100 * val / pf) : 0;   // 1.9.3 : pas de plafond inventé hors T3
-  let h = (ESSAI ? `<div class="note" style="margin-bottom:10px">🧪 <b>Carnet d'essai</b> : données inventées, rien ne quitte ce téléphone. Note un passage, ajoute un bien, essaie tout.<div class="btnrow" style="margin-top:8px"><button class="mini" data-act="essai-zero">Recommencer l'essai</button><button class="mini" data-act="essai-quitter">Quitter l'essai</button></div></div>` : '') + carteAffiche() + carteMotivation() + `<div class="sec"><h2>Où en est le carnet</h2></div>
+  const sa = FIGE || ESSAI ? null : sante(), alerte = sa && sa.pb.filter(x => !/^Aucun échange réussi avec/.test(x))[0];   // 1.10 : un vrai souci se voit dès l'accueil (pas au tout premier lancement)
+  let h = (alerte ? `<div class="sante v-rouge tap" data-act="sante" role="button" style="margin-bottom:10px"><span class="voyant v-rouge"></span><div><b>Le carnet a un souci</b><div class="desc">${esc(alerte)} Touche pour voir.</div></div></div>` : '') + (ESSAI ? `<div class="note" style="margin-bottom:10px">🧪 <b>Carnet d'essai</b> : données inventées, rien ne quitte ce téléphone. Note un passage, ajoute un bien, essaie tout.<div class="btnrow" style="margin-top:8px"><button class="mini" data-act="essai-zero">Recommencer l'essai</button><button class="mini" data-act="essai-quitter">Quitter l'essai</button></div></div>` : '') + carteAffiche() + carteMotivation() + `<div class="sec"><h2>Où en est le carnet</h2></div>
   <div class="kpis">
     <button class="kpi k-red" data-act="etat" data-e="EN RETARD"><span class="lab">En retard</span><span class="val">${ret}</span><span class="sub">à faire maintenant</span></button>
     <button class="kpi k-yel" data-act="etat" data-e="BIENTÔT"><span class="lab">Sous 30 jours</span><span class="val">${bt}</span><span class="sub">à caler dans l'agenda</span></button>
@@ -763,7 +765,7 @@ function vBord() {
   }).join('') + '</div>';
   // contacts : sur le tableau de bord seulement s'ils n'ont pas leur propre onglet
   if (mod('contacts') && mod('inventaire')) h += listeContacts();
-  if (ESSAI) h += `<div class="foot">Carnet d'essai · tout reste sur ce téléphone</div>`; else h += `<div class="foot">Fichier synchronisé · ${S.d.maj ? new Date(S.d.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>`;
+  if (ESSAI) h += `<div class="foot">Carnet d'essai · tout reste sur ce téléphone</div>`; else if (S.queue.some(o => !o.facultatif)) h += `<div class="foot">⏳ ${S.queue.filter(o => !o.facultatif).length} saisie(s) en attente du réseau</div>`; else h += `<div class="foot">Fichier synchronisé · ${S.d.maj ? new Date(S.d.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>`;
   return h;
 }
 function ligneTache(t, compact) {
@@ -2008,7 +2010,7 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
   const bloc = (titre, lignes) => `<div class="lbl">${titre}</div><div class="kv">${lignes.filter(Boolean).map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join('')}</div>`;
   let h = bloc('L\'entretien', [
     ['🔧 Les tâches', 'Chaque tâche a une fréquence (tous les 3 mois, tous les ans…). Le carnet calcule la prochaine date à partir du dernier passage.'],
-    ['✓ C\'est fait', 'Touche une tâche, puis « ✓ C\'est fait » : choisis le jour (aujourd\'hui, hier…) et, si tu veux, la durée. La prochaine date se recalcule aussitôt.'],
+    ['✓ C\'est fait', 'Touche FAIT à côté d\'une tâche (ou ouvre-la, puis « ✓ C\'est fait ») : choisis le jour (aujourd\'hui, hier…) et, si tu veux, la durée. La prochaine date se recalcule aussitôt.'],
     ['🚦 Les états', '<b>En retard</b> dès le lendemain de la date prévue · <b>Sous 30 jours</b> : à caler dans l\'agenda · <b>RAS</b> : rien à signaler · <b>Jamais faites</b> : à planifier une 1re fois.'],
     ['✉️ Le mail', 'Le matin où une tâche arrive à échéance, un mail part, <b>une seule fois</b> : jamais de relance. La tâche reste en retard dans l\'appli jusqu\'à « C\'est fait ».'],
     ['📒 Historique', 'Tous les passages notés. Touche un passage pour corriger sa date ou sa durée, ou le supprimer (il faut toucher deux fois).'],
@@ -2028,7 +2030,7 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
   ]);
   h += bloc('Partage et autres carnets', [
     ['📤 Partager', 'Réglages › « Partager le lien de ce carnet » : envoie le lien par message, et la clé d\'accès dans un autre message (le carnet d\'essai, lui, n\'a pas de clé). Le lien ouvre le carnet sur l\'autre téléphone, la clé le déverrouille.'],
-    ['🔗 Lien reçu', 'Ouvre le lien reçu, puis tape la clé de ce carnet (si un autre carnet est déjà sur le téléphone, l\'appli demande d\'abord « Ouvrir ce carnet ? »). Sur iPhone, si l\'appli installée ne le reconnaît pas, touche « J\'ai reçu un lien de carnet » et colle le lien.'],
+    ['🔗 Lien reçu', 'Ouvre le lien reçu, puis tape la clé de ce carnet (si un autre carnet est déjà sur le téléphone, l\'appli demande d\'abord « Ouvrir ce carnet ? »). Si l\'appli installée ne le reconnaît pas, touche « J\'ai reçu un lien de carnet » et colle le lien.'],
     ['🧪 Carnet d\'essai', 'Réglages › « Essayer avec un carnet d\'exemple » : un carnet aux données inventées, sans clé, où rien n\'est envoyé. Idéal pour découvrir l\'appli ou la montrer ; « Quitter l\'essai » ramène à ton carnet.'],
     ['📒 Plusieurs carnets', 'Chaque carnet garde ses propres données et ses saisies en attente : rien ne passe d\'un carnet à l\'autre. Les carnets déjà ouverts sur le téléphone sont dans Réglages, pour passer de l\'un à l\'autre.']
   ]);
@@ -2054,7 +2056,7 @@ function ouvrirReglages() {
       <div>Mail d'échéance</div><div>${sv.mailPause ? (EST_T3 ? '⏸ en pause tant que le fichier est chez Théo' : '⏸ en pause pour l\'instant') : sv.mailActif ? '✅ actif · une seule fois par tâche, le matin de son échéance' : ESSAI ? 'aucun mail dans le carnet d\'essai' : EST_T3 ? '⚠️ inactif : lance « installer » dans Apps Script' : '⚠️ inactif'}</div>
       <div>Envoyé à</div><div>${esc(sv.destinataire || '—')}</div>
       <div>Dernier mail</div><div class="mono">${sv.dernierMail ? new Date(sv.dernierMail).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'aucun pour l\'instant'}</div>
-      <div>Écritures</div><div>${S.queue.length ? S.queue.length + ' en attente d\'envoi' : 'tout est enregistré'}</div>
+      <div>Écritures</div><div>${S.queue.filter(o => !o.facultatif).length ? S.queue.filter(o => !o.facultatif).length + ' en attente d\'envoi' : 'tout est enregistré'}</div>
       <div>Version</div><div class="mono">app ${VERSION} · api ${esc(sv.version || '?')}</div>
     </div>
     ${FIGE || ESSAI ? '' : `<div class="list" style="margin:8px 0"><div class="item tap" data-act="sante"><span>🩺</span><div class="grow"><div class="ttl">Santé du carnet</div><div class="desc">Versions, dernier contact avec le script, saisies en attente, hors connexion</div></div><span class="voyant v-${sante().niveau}"></span></div></div>`}
@@ -2381,7 +2383,8 @@ document.addEventListener('click', ev => {
     case 'k-rach': S.form.racheter = el.dataset.v === '1'; el.parentNode.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === el)); break;
     case 'k-save': enregistrerConso(); break;
     case 'k-del': supprimerConso(); break;
-    case 'logout': fermer(); LS.del('key'); S.key = ''; verrouiller(); break;
+    case 'logout': if (!el.classList.contains('conf')) { el.classList.add('conf'); el.textContent = 'Touche encore pour changer de clé'; setTimeout(() => { if (el.isConnected) { el.classList.remove('conf'); el.textContent = 'Changer de clé d\'accès'; } }, 4000); break; }   // 1.10 : 2 appuis, comme les suppressions
+      fermer(); LS.del('key'); S.key = ''; verrouiller(); break;
     case 'partager': partagerLien(); break;
     case 'autre-carnet': fermer(); verrouiller('', true, true); break;
     case 'essai': changerCarnet(urlDe(ID_ESSAI)); break;
