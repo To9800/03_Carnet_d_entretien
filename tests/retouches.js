@@ -1,0 +1,23 @@
+const { chromium } = require('playwright'); const { installer } = require('./faux-serveur');
+const BASE = process.argv[2] || 'http://localhost:8765/', OUT = process.argv[3] || require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'carnet-'));
+let ko = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ NON ') + m); if (!c) ko++; };
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 360, height: 800 } }); const fs = {}; await installer(ctx, fs);
+  await ctx.addInitScript(() => { if (!localStorage.getItem('carnet.key')) localStorage.setItem('carnet.key', JSON.stringify('cle-test')); });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(BASE); await p.waitForSelector('[data-act="gear"]'); await p.waitForTimeout(800);
+  const ordre = await p.evaluate(() => S.d.entretien.slice().sort(ordreUrg).map(t => t.etat));
+  const r = { 'EN RETARD': 0, 'BIENTÔT': 1, 'À PLANIFIER': 2 }, rr = ordre.map(e => r[e] ?? 3);
+  ok(rr.every((v, i) => !i || rr[i - 1] <= v) && ordre.includes('EN RETARD'), 'tri Urgence : retard, bientôt, à planifier, RAS · ' + [...new Set(ordre)].join(' > '));
+  const h = await p.$eval('.fait', e => e.getBoundingClientRect().height); ok(h >= 44, 'bouton FAIT ≥ 44 px (' + h + ')');
+  fs.panne = true; await p.evaluate(() => { enfiler({ op: 'call', action: 'jeu-save', facultatif: true, payload: {} }); enfiler({ op: 'call', action: 'contact-save', id: 'c1', payload: { nom: 'x' } }); rendre(true); });
+  ok(/1 saisie\(s\) en attente du réseau/.test(await p.textContent('.foot')), 'pied : « 1 saisie(s) en attente » (trophées non comptés)');
+  await p.click('[data-act="gear"]'); await p.waitForSelector('[data-act="logout"]');
+  ok(/1 en attente d'envoi/.test(await p.textContent('#sheetIn')), 'Réglages : 1 en attente d\'envoi');
+  await p.click('[data-act="logout"]'); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => !!S.key) && /Touche encore/.test(await p.textContent('[data-act="logout"]')), 'changer de clé : 1er appui ne fait que demander');
+  await p.click('[data-act="logout"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !S.key), 'changer de clé : 2e appui efface la clé');
+  ok(!errs.length, 'aucune erreur JavaScript ' + errs.join(' | '));
+  await b.close(); console.log(ko ? `→ ${ko} échec(s)` : '→ Retouches : tout est vert'); process.exit(ko ? 1 : 0);
+})();
