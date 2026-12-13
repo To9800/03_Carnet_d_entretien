@@ -2198,7 +2198,8 @@ function renommerZone() {
   if (!nouveau) { $('#z-err').textContent = 'Donne un nom'; return; }
   if (nouveau === ancien) return ouvrirZones();
   if (zonesCarnet().some(z => z !== ancien && norm(z) === norm(nouveau))) { $('#z-err').textContent = 'Une autre zone porte déjà ce nom'; return; }
-  const T = S.d.entretien.filter(t => t.zone === ancien), dansFichier = T.some(t => t.row);
+  const T = S.d.entretien.filter(t => t.zone === ancien), dansFichier = T.some(t => t.row)
+    || S.queue.some((o, i) => ((i === 0 && S.busy) || o.tente) && o.payload && o.payload.tache && o.payload.tache.zone === ancien);   // une création déjà partie avec l'ancien nom
   T.forEach(t => t.zone = nouveau);
   S.d.historique.forEach(h => { if (h.zone === ancien) h.zone = nouveau; });
   // les tâches pas encore parties partent directement avec le nouveau nom
@@ -2269,7 +2270,7 @@ function ouvrirFacMail() {
   FM.forEach(x => {
     const lu = x.lu || {};
     h += `<div class="list" style="margin-bottom:8px"><div class="item"><span>📄</span><div class="grow"><div class="ttl">${esc(x.sujet || x.nom || 'Facture')}</div>
-      <div class="desc">${esc(String(x.de || '').replace(/<[^>]*>?/g, '').trim())}${x.date ? ' · ' + fr(x.date) : ''}${lu.montant ? ' · <b>' + e2(lu.montant) + '</b>' : ''}${lu.magasin ? ' · ' + esc(lu.magasin) : ''}</div>
+      <div class="desc">${esc(String(x.de || '').replace(/<[^>]*>?/g, '').trim())}${x.date ? ' · ' + fr(x.date) : ''}${lu.prix ? ' · <b>' + e2(lu.prix) + '</b>' : ''}${lu.magasin ? ' · ' + esc(lu.magasin) : ''}</div>
       ${f.choix === x.id ? `<div class="lbl">Ranger sur quel bien ?</div><input class="field" id="fm-q" type="search" placeholder="Chercher un bien…" value="${esc(f.q)}"><div class="list" id="fm-biens" style="max-height:260px;overflow:auto">${listeBiensFm(f.q)}</div>` : ''}
       <div class="btnrow" style="margin-top:6px"><a class="go sec2" href="${hrefSur(x.fichier)}" target="_blank" rel="noopener">Voir</a>${f.choix === x.id ? '<button class="go sec2" data-act="fm-annuler">Annuler</button>' : `<button class="go" data-act="fm-choisir" data-id="${esc(x.id)}">Ranger</button><button class="go sec2 ${f.ign === x.id ? 'danger' : ''}" data-act="fm-ignorer" data-id="${esc(x.id)}">${f.ign === x.id ? 'Oui, ignorer' : 'Ignorer'}</button>`}</div>
       </div></div></div>`;

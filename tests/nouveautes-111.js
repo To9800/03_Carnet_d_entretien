@@ -4,7 +4,7 @@ const { chromium } = require('playwright'); const { installer } = require('./fau
 const BASE = process.argv[2] || 'http://localhost:8765/', OUT = process.argv[3] || require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'carnet-'));
 let ko = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ NON ') + m); if (!c) ko++; };
 const V22 = { version: '2.2', notes: true, zones: true, plafondModifiable: true, jeuxAjout: true, facturesMail: true, sinistre: true };
-const FM = [{ id: 'm1-0', sujet: 'Votre facture Magasin A', de: 'Magasin A', date: '2026-12-01', nom: 'f.pdf', fichier: 'https://drive.google.com/file/d/xyz/view', lu: { montant: 129.9, magasin: 'Magasin A' } }];
+const FM = [{ id: 'm1-0', sujet: 'Votre facture Magasin A', de: 'Magasin A', date: '2026-12-01', nom: 'f.pdf', fichier: 'https://drive.google.com/file/d/xyz/view', lu: { prix: 129.9, magasin: 'Magasin A' } }];
 async function page(b, serveur, extra = {}) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const env = {}, journal = await installer(ctx, Object.assign({ serveur, reponse: q => {
@@ -84,6 +84,7 @@ const attendre = async (p, relu) => { await p.waitForFunction(() => !S.queue.len
   // factures par mail
   await p.waitForTimeout(1600);
   await p.evaluate(() => { fermer(); rendre(); }); await p.click('[data-act="facmail"]'); await p.click('[data-act="fm-choisir"]');
+  ok(/129,90/.test(await p.textContent('#sheetIn')), 'factures mail : montant lu affiché (129,90 €)');
   await p.fill('#fm-q', 'cana'); await p.waitForTimeout(100);
   await p.screenshot({ path: OUT + '/facmail-111-390.png' });
   ok((await p.$$('[data-act="fm-lier"]')).length === 1, 'factures mail : recherche d\'un bien (« cana » → Canapé)');
