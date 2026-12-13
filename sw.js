@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(CACHE), hit = await c.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? await c.match('./index.html') : null);
     if (!page && hit) return hit;                                   // icônes, manifeste : copie d'abord
-    try { return await Promise.race([frais, delai(4000)]); }        // page et scripts : réseau d'abord
+    try { return await Promise.race([frais, delai(2500)]); }        // page et scripts : réseau d'abord (1.10 : 2,5 s au lieu de 4 s ; la version reçue en retard est gardée pour la prochaine ouverture)
     catch (err) { if (hit) return hit; throw err; }
   })());
 });

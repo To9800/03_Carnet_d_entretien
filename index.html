@@ -10,7 +10,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Roboto+Condensed:ital,wght@0,400;0,700;1,400&family=Roboto+Mono:wght@400;600&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Roboto+Condensed:ital,wght@0,400;0,700;1,400&family=Roboto+Mono:wght@400;600&family=Special+Elite&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- 1.10 (performance) : la police ne bloque plus l'affichage quand Google Fonts ne répond pas -->
+<noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Roboto+Condensed:ital,wght@0,400;0,700;1,400&family=Roboto+Mono:wght@400;600&family=Special+Elite&display=swap" rel="stylesheet"></noscript>
 <script>try{var t=JSON.parse(localStorage.getItem('carnet.theme')||'null');if(t&&t!=='chantier')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{
@@ -439,7 +440,7 @@ const $ = s => document.querySelector(s);
 const LS = {
   n(k) { return PFX + (COMMUN[k] && !(ESSAI && k === 'theme') ? '' : NS) + k; },   // 1.9.1 : le thème choisi dans l'essai ne touche pas au vrai carnet
   get(k, d) { try { const v = localStorage.getItem(LS.n(k)); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(LS.n(k), JSON.stringify(v)); } catch (e) {} },
+  set(k, v) { try { localStorage.setItem(LS.n(k), JSON.stringify(v)); return true; } catch (e) { return false; } },   // 1.10 : faux si le téléphone refuse (mémoire pleine)
   del(k) { try { localStorage.removeItem(LS.n(k)); } catch (e) {} }
 };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -502,7 +503,15 @@ const S = {
 };
 (function () { const c = LS.get('cache', null); if (c) S.d = c; })();
 const apiUrl = () => URL_CARNET;   // 1.9 : fixé au démarrage ; changer de carnet recharge la page
-function sauver() { LS.set('cache', S.d); LS.set('queue', S.queue); }
+/* 1.10 (carnet-code, avocat) : la FILE d'abord (les saisies), la copie du carnet ensuite. Si la mémoire du téléphone est
+   pleine, on sacrifie la copie (elle revient du script) pour garder la file, et on le dit (message qui reste). */
+function sauver() {
+  let ok = LS.set('queue', S.queue);
+  if (!ok) { LS.del('cache'); ok = LS.set('queue', S.queue); }
+  if (ok) LS.set('cache', S.d);
+  if (!ok && !S.alerteMemoire) { S.alerteMemoire = true; toast('⚠️ Mémoire du téléphone pleine : garde l\'appli ouverte jusqu\'à l\'envoi (point vert)', 'OK'); }
+  if (ok) S.alerteMemoire = false;
+}
 
 /* ================= CALCULS ================= */
 function etatDe(t) {
@@ -569,14 +578,14 @@ function charger(d) {
 }
 async function rafraichir(force) {
   if (!S.key || !apiUrl()) return;
-  if (S.queue.length) return pomper();
+  if (S.queue.length && S.d) return pomper();
   if (!force && Date.now() - S.lastFetch < 20000) return;
   S.lastFetch = Date.now(); setSync('sync');
   try {
     const r = await api('data');
     if (!r.ok) { if (r.error === 'CLE' || r.error === 'SANS_CLE') return verrouiller(r.message); throw new Error(r.message); }
-    if (S.queue.length) return;
-    charger(r.data); setSync('ok'); rendre(true);
+    if (S.queue.length && S.d) return;
+    charger(r.data); setSync('ok'); rendre(true); if (S.queue.length) pomper();   // 1.10 : copie locale perdue → relue d'abord, puis la file part
   } catch (e) { setSync('off'); }
 }
 
@@ -585,11 +594,11 @@ function enfiler(op) {
   op.uid = op.uid || nouvelUid(); op.t = op.t || Date.now();   // 1.10 : heure de la saisie (page Santé)   // 1.8 : identifiant unique, le serveur ignore un renvoi (plus de doublon après une coupure)
   // 1.8 : un élément créé puis modifié avant l'envoi → une seule écriture (la dernière), pas deux lignes
   if (op.op === 'call' && op.action === 'jeu-save') {   // 1.8.1 : thème/trophées : seule la dernière sauvegarde compte
-    const q = S.queue.find((o, i) => !(i === 0 && S.busy) && o.action === 'jeu-save');
+    const q = S.queue.find((o, i) => !(i === 0 && S.busy) && !o.tente && o.action === 'jeu-save');   // 1.10 : jamais dans un envoi déjà tenté (même uid = réponse déjà connue du script)
     if (q) { q.payload = op.payload; sauver(); pomper(); return; }
   }
   if (op.op === 'call' && op.after && op.id && /-save$/.test(op.action)) {
-    const q = S.queue.find((o, i) => !(i === 0 && S.busy) && o.op === 'call' && o.after === op.after && o.id === op.id && o.action === op.action);
+    const q = S.queue.find((o, i) => !(i === 0 && S.busy) && !o.tente && o.op === 'call' && o.after === op.after && o.id === op.id && o.action === op.action);
     if (q) { q.payload = op.payload; sauver(); pomper(); return; }
   }
   S.queue.push(op); sauver(); pomper();
@@ -604,16 +613,17 @@ function decalerLignes(feuille, ligne) {
 }
 const ERREURS_PASSAGERES = ['SERVEUR', 'OCCUPE', 'VERROU'];
 async function pomper() {
-  if (S.busy) return;
+  if (S.busy || !S.d) return;   // 1.10 : sans copie du carnet (mémoire effacée), rafraichir relit d'abord puis relance la file
   const op = S.queue[0];
-  if (!op) { setSync('ok'); setTimeout(() => rafraichir(true), 1200); return; }
+  // 1.10 (performance) : relecture seulement après un vrai envoi (avant : une 2e lecture complète à chaque ouverture)
+  if (!op) { setSync('ok'); if (S.aRelire) { S.aRelire = false; setTimeout(() => rafraichir(true), 1200); } return; }
   S.busy = true; setSync('sync');
   if (!op.tente) { op.tente = true; sauver(); }   // 1.9.5 (carnet-code) : une opération déjà tentée ne se corrige plus en place
   let res;
   try {
     if (op.op === 'fait') {
-      const h = op.h || S.d.historique.find(x => x.id === op.id);
-      if (!h || h.deleted) res = { ok: true, skip: true };
+      const h = (S.d && S.d.historique.find(x => x.id === op.id)) || op.h;   // 1.10 : le passage voyage avec l'envoi (copie du carnet perdue = rien de perdu)
+      if (!h || (h.deleted && !op.tente)) res = { ok: true, skip: true };   // annulé après une tentative : on renvoie (même uid), puis on annule la ligne
       else {
         res = await api('fait', { element: h.element, date: h.date, duree: h.duree }, op.uid);
         if (res.ok) {
@@ -632,7 +642,7 @@ async function pomper() {
       // 1.8 : la ligne est relue au moment de l'envoi (un élément créé hors ligne a pu recevoir sa ligne entre-temps)
       if (op.after && op.id && op.payload && !op.payload.row) {
         const liste = { bien: S.d.inventaire, contact: S.d.contacts, conso: S.d.consommables || [] }[op.after], o = liste && liste.find(x => x.id === op.id);
-        if (o && o.row) { op.payload.row = o.row; if (op.after === 'bien') op.payload.attendu = { objet: o.srvObjet || o.objet }; else if (o.srv) op.payload.attendu = o.srv; }
+        if (o && o.row) { op.payload.row = o.row; if (!op.payload.attendu) { if (op.after === 'bien') op.payload.attendu = { objet: o.srvObjet || o.objet }; else if (o.srv) op.payload.attendu = o.srv; } }   // 1.10 (carnet-code) : l'attendu posé à la saisie = ce que le fichier porte
       }
       if (op.action === 'tache-maj' && !op.payload.row) { const t = S.d.entretien.find(x => x.id === op.id); op.payload.row = t && t.row; }   // 1.9.5 : ligne connue après la création
       res = await api(op.action, op.payload, op.uid);
@@ -646,16 +656,19 @@ async function pomper() {
     if (res.error === 'CLE') { sauver(); return verrouiller(res.message); }
     // 1.8 : erreur passagère (fichier occupé…) → on garde l'opération et on réessaie ; avant, TOUTE la file était vidée
     op.essais = (op.essais || 0) + 1;
-    if (ERREURS_PASSAGERES.includes(res.error) && op.essais < 5) { sauver(); setSync('off'); setTimeout(pomper, 8000 * op.essais); return; }
+    // 1.10 (carnet-code) : une panne Google peut durer : la saisie est gardée 24 h (avant : retirée après ~80 s), essais espacés jusqu'à 5 min
+    op.t0 = op.t0 || Date.now();
+    if (ERREURS_PASSAGERES.includes(res.error) && Date.now() - op.t0 < 864e5) { sauver(); setSync('off'); setTimeout(pomper, Math.min(300000, 8000 * op.essais)); return; }
     // refus définitif : on ne retire QUE cette opération, les autres saisies continuent de partir
     S.queue.shift();
     if (op.op === 'fait') { const h = op.h || S.d.historique.find(x => x.id === op.id); if (h && !h.row) { S.d.historique = S.d.historique.filter(x => x !== h); S.d.entretien.forEach(recalc); } }
-    toast('Pas enregistré dans le fichier : ' + (res.message || 'erreur') + (S.queue.length ? ' · les autres saisies continuent' : ''));
+    toast('Pas enregistré dans le fichier : ' + (res.message || 'erreur') + (S.queue.length ? ' · les autres saisies continuent' : ''), 'OK');
+    const R = LS.get('refus', []); R.unshift({ t: Date.now(), quoi: op.op === 'fait' ? 'Passage « ' + ((op.h || {}).element || '') + ' »' : (op.action || op.op), pourquoi: res.message || res.error || 'erreur' }); LS.set('refus', R.slice(0, 20));   // 1.10 : gardé pour la page Santé
     sauver(); rendre(true); S.lastFetch = 0;
     if (S.queue.length) pomper(); else rafraichir(true);
     return;
   }
-  S.queue.shift();
+  S.queue.shift(); S.aRelire = true;
   if (res.tache && op.after !== 'tache') { const t = S.d.entretien.find(x => x.element === res.tache.element); if (t && !S.queue.some(o => o.op === 'fait' || o.op === 'maj' || (o !== op && o.after === 'tache' && o.id === t.id))) Object.assign(t, res.tache); }   // 1.9.5 : les envois de tâche sont gérés par apresAppel
   sauver(); rendre(true); pomper();
 }
@@ -665,9 +678,15 @@ function apresAppel(op, res) {
     if (res.row) S.queue.forEach(o => { if (o !== op && o.id === op.id && o.payload && !o.payload.row) o.payload.row = res.row; });   // modification / suppression faites avant la confirmation
     if (t) { if (res.row) t.row = res.row; if (!encore) { if (res.tache) Object.assign(t, res.tache); t.pending = false; t.srvEl = t.element; } }   // une modification suivante attend : on garde l'écran tel quel
   }
+  // 1.10 (carnet-code) : un autre envoi du même élément attend (modifié pendant l'envoi) : il reçoit la ligne écrite,
+  // et l'écran garde la dernière saisie (pas la réponse de la création)
+  const suite = S.queue.some(o => o !== op && o.after === op.after && o.id === op.id);
+  const ligne = res.row || (res.bien && res.bien.row);
+  if (ligne) S.queue.forEach(o => { if (o !== op && o.after === op.after && o.id === op.id && o.payload && !o.payload.row) o.payload.row = ligne; });
   if (op.after === 'bien') {
     const b = S.d.inventaire.find(x => x.id === op.id);
-    if (b && res.bien) Object.assign(b, res.bien, { pending: false });
+    if (b && ligne) b.row = ligne;
+    if (b && res.bien && !suite) Object.assign(b, res.bien, { pending: false });
   }
   if (op.after === 'jeu') { const j = (S.d.jeux || []).find(x => x.row === op.row); if (j) j.pending = false; }
   if (op.after === 'conso') { const c = (S.d.consommables || []).find(x => x.id === op.id); if (c) { c.row = res.row; c.pending = false; } }
@@ -979,10 +998,11 @@ function validerFait() {
   S.d.historique.push(h); recalc(t); t.pending = true; rendre(true); sauver();
   setTimeout(() => { t.pending = false; }, 0);
   toast('✓ ' + f.el + ' · prochain le ' + fr(t.prochain), 'ANNULER', () => supprimerPassage(h));
-  enfiler({ op: 'fait', id: h.id });
+  enfiler({ op: 'fait', id: h.id, h: Object.assign({}, h) });
 }
 function supprimerPassage(h) {
   h.deleted = true; const t = S.d.entretien.find(x => x.element === h.element); if (t) recalc(t);
+  S.queue.forEach(o => { if (o.op === 'fait' && o.id === h.id && o.h) o.h.deleted = true; });   // 1.10 : la copie du passage dans la file le sait aussi
   // pas encore envoyé : l'envoi sera simplement sauté ; en cours d'envoi : annulé dès la réponse
   if (h.row) enfiler({ op: 'annuler', row: h.row, attendu: h.srv || { date: h.date, element: h.element } });
   S.d.historique = S.d.historique.filter(x => x !== h); sauver(); rendre(true); toast('Passage supprimé');
@@ -1966,9 +1986,13 @@ function sante() {
   else if (j(Date.now() - ok) > 2) av.push('Dernier échange réussi ' + ilya(ok) + '.');
   if (ko && ko.why === 'clé refusée' && ko.t > ok) pb.push('Le script a refusé la clé.');
   else if (ko && ko.t > ok) av.push('Dernier essai raté (' + ko.why + ') ' + ilya(ko.t) + '.');
+  const vm = Date.parse(((S.d && S.d.serveur) || {}).dernierPassage || '');
+  if (vm && j(Date.now() - vm) > 2 && !((S.d.serveur || {}).mailPause)) av.push('La vérification du matin (mail d\'échéance) n\'a pas tourné depuis ' + Math.floor(j(Date.now() - vm)) + ' jours.');
+  const refus = LS.get('refus', []).filter(r => j(Date.now() - r.t) < 7);
+  if (refus.length) pb.push(refus.length + ' saisie' + (refus.length > 1 ? 's refusées' : ' refusée') + ' par le fichier cette semaine (détail plus bas).');
   if (q.length && j(Date.now() - vieille) > 3) pb.push(q.length + ' saisie' + (q.length > 1 ? 's attendent' : ' attend') + ' depuis plus de 3 jours.');
   else if (q.length) av.push(q.length + ' saisie' + (q.length > 1 ? 's attendent' : ' attend') + ' le réseau.');
-  return { niveau: pb.length ? 'rouge' : av.length ? 'orange' : 'vert', pb, av, ok, ko, q, vieille };
+  return { niveau: pb.length ? 'rouge' : av.length ? 'orange' : 'vert', pb, av, ok, ko, q, vieille, refus };
 }
 async function ouvrirSante(test) {
   S.form = { mode: 'sante' };
@@ -1984,7 +2008,10 @@ async function ouvrirSante(test) {
       ${s.ko && s.ko.t > s.ok ? `<div>Dernier essai raté</div><div>${quand(s.ko.t)} · ${esc(s.ko.why)}</div>` : ''}
       <div>Saisies en attente</div><div>${s.q.length ? s.q.length + ' · la plus ancienne du ' + quand(s.vieille) : 'aucune : tout est enregistré'}</div>
       <div>Hors connexion</div><div>${cache}</div>
+      <div>Données du téléphone</div><div>${S.persiste ? '🔒 protégées (le téléphone ne les efface pas)' : 'non protégées : le téléphone peut les effacer s\'il manque de place'}</div>
+      ${sv.dernierPassage ? `<div>Vérification du matin</div><div>${quand(Date.parse(sv.dernierPassage))} · ${ilya(Date.parse(sv.dernierPassage))}</div>` : ''}
     </div>
+    ${s.refus.length ? `<div class="lbl">Saisies refusées par le fichier (7 jours)</div><div class="list">${s.refus.map(r => `<div class="item"><span>⚠️</span><div class="grow"><div class="ttl">${esc(r.quoi)}</div><div class="desc">${quand(r.t)} · ${esc(r.pourquoi)}</div></div></div>`).join('')}</div>` : ''}
     <div id="santeTest"></div>
     <button class="go" data-act="sante-test">🔌 Tester la connexion</button>
     <button class="go sec2" data-act="gear">‹ Réglages</button>`); };
@@ -2307,6 +2334,8 @@ if (ESSAI && !S.key) { S.key = 'essai'; LS.set('key', 'essai'); }
 if (!S.key || !apiUrl()) verrouiller(); else { rendre(); rafraichir(true); pomper(); }
 if (CARNET_PROPOSE) proposerCarnet();   // 1.9 : lien d'un carnet inconnu → on demande avant d'ouvrir
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// 1.10 (avocat) : demander au téléphone de ne pas effacer les données de l'appli quand il manque de place
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { S.persiste = !!p; }).catch(() => {}); } catch (e) {}
 </script>
 </body>
 </html>
