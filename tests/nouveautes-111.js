@@ -25,7 +25,7 @@ const attendre = async (p, relu) => { await p.waitForFunction(() => !S.queue.len
   const b = await chromium.launch();
   // ---------- script 2.0 : rien de nouveau ne s'affiche ----------
   { const { p, errs, ctx } = await page(b, {});
-    ok(!(await p.$('.aqua, .aquarium')) && !(await p.evaluate(() => LS.get('aquarium', false))), '2.0 · aquarium masqué par défaut');
+    ok(!(await p.$('.motiv svg.aq')) && !/Aquarium sur/.test(await p.content()), '2.0 · plus d\'aquarium sur l\'accueil');
     await p.click('[data-act="gear"]'); await p.waitForSelector('[data-act="logout"]');
     const t = await p.textContent('#sheetIn');
     ok(!/Plafond de l'assurance|Mes zones/.test(t), '2.0 · ni plafond ni zones dans Réglages');

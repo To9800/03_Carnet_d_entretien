@@ -1726,7 +1726,7 @@ function verifierTrophees() {
   LS.set('trophees-vus', true); sauverJeu();
   const th = neufs.find(t => t.theme);
   if (premiere && neufs.length > 1) toast('🏆 ' + neufs.length + ' trophées déjà gagnés !', 'Voir', ouvrirTrophees);
-  else toast('🏆 ' + neufs[0].nom + (th ? ' · thème « ' + th.theme.nom + ' » débloqué' : ' · un ' + neufs[0].poisson[0].toLowerCase() + ' rejoint l\'aquarium'), 'Voir', ouvrirTrophees);
+  else toast('🏆 ' + neufs[0].nom + (th ? ' · thème « ' + th.theme.nom + ' » débloqué' : ''), 'Voir', ouvrirTrophees);
 }
 
 /* ---------- aquarium (accueil) ---------- */
@@ -1760,11 +1760,9 @@ function aquariumHtml(T, ajour, filtreOk) {
 }
 function carteMotivation() {
   const E = S.d.entretien, T = trophees(), sr = series(), bm = bilanMois();
-  const ajour = E.length ? Math.round(100 * E.filter(t => t.etat !== 'EN RETARD').length / E.length) : 100;
-  const filtreOk = !E.some(t => /aquarium/i.test(t.zone + ' ' + t.element) && t.etat === 'EN RETARD');
   const vac = enVacances(today()), mnom = MOIS[new Date().getMonth()];
   const pm = bm.total ? Math.round(100 * bm.faites / bm.total) : 100;
-  return `<button class="motiv" data-act="trophees">${LS.get('aquarium', false) ? aquariumHtml(T, ajour, filtreOk) : ''}
+  return `<button class="motiv" data-act="trophees">
     <div class="mrow"><div><div class="l">${vac ? '🏖 Vacances' : 'Série'}</div><div class="v">${vac ? 'en pause' : '🔥 ' + sr.cur + ' sem.'}</div></div>
     <div><div class="l">${mnom}</div><div class="v">${bm.faites}/${bm.total} <span style="font-size:12px;font-weight:400">tâches</span></div><div class="gauge"><i style="width:${pm}%"></i></div></div>
     <div><div class="l">Trophées</div><div class="v">🏆 ${T.filter(t => t.ok).length}/${T.length}</div></div></div></button>`;
@@ -1788,7 +1786,7 @@ function ouvrirTrophees() {
     return `<div class="ticket ${t.ok ? 'ok' : 'lock'}" data-act="trophee" data-id="${esc(t.id)}"><span class="adm">${t.ok ? 'GAGNÉ' : 'N° ' + String(T.indexOf(t) + 1).padStart(2, '0')}</span><div class="ic">${t.ic}</div>
       <div class="n">${esc(t.nom)}</div><div class="d">${esc(t.desc)}</div>
       ${t.ok ? '' : `<div class="gauge"><i style="width:${p}%"></i></div>`}
-      <div class="r">${t.theme ? '🎨 thème ' + esc(t.theme.nom) : '🐟 ' + esc(t.poisson[0])}${t.ok ? '' : ' · ' + Math.min(a, b) + '/' + b}</div></div>`;
+      <div class="r">${t.theme ? '🎨 thème ' + esc(t.theme.nom) : '🏅'}${t.ok ? '' : ' · ' + Math.min(a, b) + '/' + b}</div></div>`;
   };
   ouvrir(tete('Trophées', `🔥 série ${sr.cur} sem. · record ${sr.best} · 🏆 ${T.filter(t => t.ok).length}/${T.length}`) + `
     <button class="aidebtn" data-act="aide">❓ Comment ça marche</button> <span class="muted" style="font-size:12px">· touche un trophée pour le détail</span>
@@ -2080,7 +2078,7 @@ function ouvrirTrophee(id) {
     <div class="kv">
       <div>Comment l'obtenir</div><div>${esc(t.desc)}</div>
       <div>${t.ok ? 'Pourquoi tu l\'as' : 'Où tu en es'}</div><div>${esc(explication(t))}</div>
-      <div>Récompense</div><div>${t.theme ? '🎨 Thème « ' + esc(t.theme.nom) + ' »' : '🐟 Un ' + esc(t.poisson[0].toLowerCase()) + ' dans l\'aquarium de l\'accueil'}</div>
+      <div>Récompense</div><div>${t.theme ? '🎨 Thème « ' + esc(t.theme.nom) + ' »' : 'L\'honneur 🏅'}</div>
       ${t.ok ? `<div>Obtenu</div><div class="mono">${d ? fr(d) : 'avant le suivi des dates'}</div>` : ''}
     </div>
     ${t.theme && t.ok ? `<button class="go" data-act="theme" data-t="${t.theme.id}">${j.theme === t.theme.id ? '✓ Thème en cours' : 'Appliquer le thème ' + esc(t.theme.nom)}</button>` : ''}
@@ -2122,7 +2120,6 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
   ]);
   h += bloc('Le jeu', [
     ['🎬 À l\'affiche', 'En haut de l\'accueil : la chose la plus urgente à faire, avec la scène de sa zone. En retard, le décor se dégrade ; ‹ › pour voir les suivantes. Quand tout est à jour : relâche' + (EST_T3 ? ', la salle ciné est à toi.' : ' !')],
-    ['🐟 Aquarium', 'Un poisson par trophée gagné (masqué au départ : Réglages › « Aquarium sur l\'accueil » pour l\'afficher). L\'eau se trouble quand des tâches sont en retard. ' + (EST_T3 ? 'Le filtre fait des bulles, sauf si l\'entretien de l\'aquarium est en retard.' : '')],
     ['🔥 Série', 'Nombre de semaines d\'affilée (du lundi au dimanche) sans aucune tâche en retard.'],
     ['🎞 Pellicule', 'Un photogramme par mois : ★ si le mois entier s\'est passé sans retard, sinon la part des jours sans retard.'],
     ['🏆 Trophées', 'Calculés à partir de ton historique' + (inv ? ' et de l\'inventaire' : '') + '. Une fois gagné, un trophée reste gagné. Touche un trophée pour voir comment l\'obtenir.'],
@@ -2148,7 +2145,6 @@ function ouvrirReglages() {
     ${FIGE || ESSAI ? '' : `<div class="list" style="margin:8px 0"><div class="item tap" data-act="sante"><span>🩺</span><div class="grow"><div class="ttl">Santé du carnet</div><div class="desc">Versions, dernier contact avec le script, saisies en attente, hors connexion</div></div><span class="voyant v-${sante().niveau}"></span></div></div>`}
     ${reglagesCarnet()}
     <button class="go" data-act="trophees">🏆 Trophées, thèmes et vacances</button>
-    <div class="list" style="margin:8px 0"><div class="item tap" data-act="aquarium-bascule"><span>🐟</span><div class="grow"><div class="ttl">Aquarium sur l'accueil</div><div class="desc">${LS.get('aquarium', false) ? 'Affiché : un poisson par trophée. Touche pour le masquer.' : 'Masqué. Touche pour le réafficher.'}</div></div><span class="badge">${LS.get('aquarium', false) ? 'Affiché' : 'Masqué'}</span></div></div>
     <button class="go sec2" data-act="aide-r">❓ Comment ça marche</button>
     ${ESSAI ? '' : '<button class="go sec2" data-act="mailtest">Envoyer un mail de test</button>'}
     <div class="btnrow"><button class="go sec2" data-act="refresh">↻ Actualiser</button>${sheetUrl() ? `<a class="go sec2" href="${esc(sheetUrl())}" target="_blank" rel="noopener">Ouvrir le Sheet</a>` : ''}</div>
@@ -2687,7 +2683,6 @@ document.addEventListener('click', ev => {
     case 'essai': changerCarnet(urlDe(ID_ESSAI)); break;
     case 'essai-zero': LS.del('cache'); LS.del('queue'); LS.del('essaiRow'); location.reload(); break;
     case 'essai-quitter': quitterEssai(); break;
-    case 'aquarium-bascule': LS.set('aquarium', !LS.get('aquarium', false)); ouvrirReglages(); rendre(true); toast(LS.get('aquarium', false) ? '🐟 Aquarium affiché' : 'Aquarium masqué'); break;   // 1.9.7 : réglage par carnet
     case 'aller-carnet': if (ID_OK.test(el.dataset.id || '')) changerCarnet(urlDe(el.dataset.id)); break;
   }
 });
