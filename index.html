@@ -933,7 +933,7 @@ function vInventaire() {
   const sansPhoto = I.filter(b => !b.photo).length, sansPrix = I.filter(b => !b.prix).length, star = I.filter(b => b.garantie > 2).length;
   let h = `<div class="ink" style="margin-bottom:12px"><div class="lab">Valeur du mobilier</div><div class="val">${e0(val)} ${pf ? `<span style="font-size:14px;font-weight:400;color:var(--light)">/ ${e0(pf)}</span>` : ''}</div>
     ${pf ? `<div class="gauge"><i style="width:${Math.min(pct, 100)}%;background:${pct >= 95 ? 'var(--red)' : pct >= 90 ? 'var(--ora)' : 'var(--yel)'}"></i></div>` : ''}<div class="sub">${I.length} biens${pf ? ` · ${pct} % du plafond ${AS_DE}` : ''} · hors travaux</div></div>`;
-  if (pf && pct >= 95) h += `<div class="alerte rouge"><span>⚠️</span><span><b>Plafond ${AS_DE} presque atteint</b><br>Au-delà de ${e0(pf)}, la différence n'est pas remboursée en cas de sinistre : demande un relèvement du capital mobilier.</span></div>`;
+  if (pf && val / pf >= 0.95) h += `<div class="alerte rouge"><span>⚠️</span><span><b>Plafond ${AS_DE} presque atteint</b><br>Au-delà de ${e0(pf)}, la différence n'est pas remboursée en cas de sinistre : demande un relèvement du capital mobilier.</span></div>`;
   const fin30 = I.filter(b => b.finGarantie && b.finGarantie >= today() && b.finGarantie <= addDays(today(), 30)).sort((a, b) => a.finGarantie < b.finGarantie ? -1 : 1);
   fin30.forEach(b => h += `<button class="alerte" data-act="bien" data-id="${esc(b.id)}"><span>🛡</span><span><b>Garantie : fin le ${fr(b.finGarantie)}</b> (dans ${diffJ(b.finGarantie, today())} j)<br>${esc(b.objet)} · teste-le à fond avant la fin, un défaut constaté avant est pris en charge.</span></button>`);
   const FM = S.d.facturesMail || [];
@@ -980,7 +980,7 @@ function lireDuree(txt) {
   let m;
   if ((m = s.replace(/heures?/, 'h').match(/^(\d+(?:\.\d+)?)h(?:(\d{1,2})(?:min|mn|m)?)?$/))) return Math.round(+m[1] * 60 + (+m[2] || 0));
   if ((m = s.match(/^(\d+):(\d{2})$/))) return +m[1] * 60 + +m[2];
-  if ((m = s.match(/^(\d+)(?:min|mn|m)?$/))) return +m[1];
+  if ((m = s.match(/^(\d+)(?:minutes?|min|mn|m)?$/))) return +m[1];
   return NaN;
 }
 const tete = (t, sub) => `<div class="shead"><span class="grab"></span><h3>${t}${sub ? `<div class="muted" style="font-family:var(--b);font-size:13px;text-transform:none;letter-spacing:0;font-weight:400;margin-top:3px">${sub}</div>` : ''}</h3><button class="ibtn" data-act="close" aria-label="Fermer">${ICON.close}</button></div>`;
@@ -1455,7 +1455,7 @@ function ouvrirExport(ludo) {
   ouvrir(''); rendreExport(); suivreExport();
 }
 const SINISTRES = ['Dégât des eaux', 'Vol', 'Incendie', 'Bris', 'Autre'];
-function lireSin() { const s = S.form && S.form.sin; if (!s) return; const d = $('#s-date'), t = $('#s-desc'); if (d) s.date = d.value || s.date; if (t) s.desc = t.value; }
+function lireSin() { const s = S.form && S.form.sin; if (!s) return; const d = $('#s-date'), t = $('#s-desc'), dc = $('#s-dec'), pl = $('#s-plainte'); if (d) s.date = d.value || s.date; if (t) s.desc = t.value; if (dc) s.dec = dc.value; if (pl) s.plainte = pl.value; }
 function rendreExport() {
   const f = S.form; if (!f || f.mode !== 'export') return;
   if (f.sin) lireSin();
@@ -1474,8 +1474,11 @@ function rendreExport() {
   if (!enCours && f.sin) {
     const s = f.sin, P = [...new Set(I.filter(b => b.row).map(b => b.piece))];
     h += `<div class="lbl">Que s'est-il passé ?</div><div class="chips wrap">${SINISTRES.map(t => `<button class="chip ${s.type === t ? 'on' : ''}" data-act="s-type" data-v="${esc(t)}">${t}</button>`).join('')}</div>
-    <div class="lbl">Date du sinistre</div><input class="field mono" id="s-date" type="date" max="${today()}" value="${esc(s.date)}">
-    <div class="lbl">Circonstances <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><textarea class="field" id="s-desc" maxlength="1500" placeholder="Ex. fuite du voisin du dessus découverte le matin, plafond de la cuisine et meuble bas abîmés">${esc(s.desc)}</textarea>
+    <div class="note">⏱ À déclarer à ton assureur sous <b>5 jours ouvrés</b> (<b>2 jours</b> pour un vol, avec le récépissé de plainte).</div>
+    <div class="grid2"><div><div class="lbl">Date du sinistre</div><input class="field mono" id="s-date" type="date" max="${today()}" value="${esc(s.date)}"></div>
+      <div><div class="lbl">Découvert le</div><input class="field mono" id="s-dec" type="date" max="${today()}" value="${esc(s.dec || s.date)}"></div></div>
+    ${/vol/i.test(s.type) ? `<div class="lbl">Plainte <span style="text-transform:none;letter-spacing:0">(date, commissariat ou gendarmerie, n° de récépissé)</span></div><input class="field" id="s-plainte" maxlength="200" value="${esc(s.plainte || '')}">` : ''}
+    <div class="lbl">Circonstances <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><textarea class="field" id="s-desc" maxlength="1500" placeholder="Ex. fuite chez le voisin du dessus (constat amiable fait), eau coupée, plombier venu le jour même ; meuble bas de la cuisine gonflé, lave-linge hors service">${esc(s.desc)}</textarea>
     <div class="lbl">Biens touchés · ${s.biens.size} choisi${s.biens.size > 1 ? 's' : ''}</div>
     ${P.map(p => `<div class="lbl" style="margin-top:8px;opacity:.7">${esc(p)}</div><div class="list">${I.filter(b => b.row && b.piece === p).map(b => `<div class="item tap" data-act="s-bien" data-id="${esc(b.id)}" ${s.biens.has(b.id) ? '' : 'style="opacity:.6"'}><span style="font-size:18px">${s.biens.has(b.id) ? '☑️' : '⬜'}</span><div class="grow"><div class="ttl">${esc(b.objet)}</div><div class="desc">${b.prix ? e0(b.prix) : 'prix ?'}${b.facture ? ' · facture' : ''}${b.photo ? ' · photo' : ''}</div></div></div>`).join('')}</div>`).join('')}
     <div class="lbl">Factures</div><div class="chips wrap"><button class="chip ${f.annexes ? 'on' : ''}" data-act="x-ann" data-v="1">Jointes en annexe</button><button class="chip ${!f.annexes ? 'on' : ''}" data-act="x-ann" data-v="0">Fiches seules</button></div>
@@ -1534,7 +1537,7 @@ async function lancerExport() {
   const f = S.form; f.envoi = true; rendreExport();
   try {
     if (f.sin) lireSin();
-    const corps = f.ludo ? { ludo: true } : f.sin ? { annexes: f.annexes, sinistre: { type: f.sin.type, date: f.sin.date, description: f.sin.desc.slice(0, 1500), biens: S.d.inventaire.filter(b => f.sin.biens.has(b.id) && b.row).map(b => ({ row: b.row, objet: b.srvObjet || b.objet })) } } : { pieces: [...f.pieces], annexes: f.annexes, maif: f.maif };
+    const corps = f.ludo ? { ludo: true } : f.sin ? { annexes: f.annexes, sinistre: { type: f.sin.type, date: f.sin.date, decouverte: f.sin.dec || '', plainte: /vol/i.test(f.sin.type) ? String(f.sin.plainte || '').slice(0, 200) : '', description: f.sin.desc.slice(0, 1500), biens: S.d.inventaire.filter(b => f.sin.biens.has(b.id) && b.row).map(b => ({ row: b.row, objet: b.srvObjet || b.objet })) } } : { pieces: [...f.pieces], annexes: f.annexes, maif: f.maif };
     const r = await api('export', corps);
     f.envoi = false;
     if (!r.ok && r.error !== 'EN_COURS') { toast(r.error === 'ACTION' ? 'Mets à jour le script (Export.gs)' : 'Échec : ' + r.message); rendreExport(); return; }
@@ -2090,7 +2093,7 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
   const bloc = (titre, lignes) => `<div class="lbl">${titre}</div><div class="kv">${lignes.filter(Boolean).map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join('')}</div>`;
   let h = bloc('L\'entretien', [
     ['🔧 Les tâches', 'Chaque tâche a une fréquence (tous les 3 mois, tous les ans…). Le carnet calcule la prochaine date à partir du dernier passage.'],
-    ['✓ C\'est fait', 'Touche FAIT à côté d\'une tâche (ou ouvre-la, puis « ✓ C\'est fait ») : choisis le jour (aujourd\'hui, hier…) et, si tu veux, la durée (ou tape-la : « 3h », « 2h30 », « 200 » minutes). La prochaine date se recalcule aussitôt.'],
+    ['✓ C\'est fait', 'Touche FAIT à côté d\'une tâche (ou ouvre-la, puis « ✓ C\'est fait ») : choisis le jour (aujourd\'hui, hier…) et, si tu veux, la durée (ou tape-la : « 3h », « 2h30 », « 45 minutes ») : note le temps passé par toi, pas celui où l\'appareil tourne seul (pyrolyse). La prochaine date se recalcule aussitôt.'],
     ['🚦 Les états', '<b>En retard</b> dès le lendemain de la date prévue · <b>Sous 30 jours</b> : à caler dans l\'agenda · <b>RAS</b> : rien à signaler · <b>Jamais faites</b> : à planifier une 1re fois.'],
     ['✉️ Le mail', 'Le matin où une tâche arrive à échéance, un mail part, <b>une seule fois</b> : jamais de relance. La tâche reste en retard dans l\'appli jusqu\'à « C\'est fait ».'],
     ['📒 Historique', 'Tous les passages notés. Touche un passage pour corriger sa date ou sa durée, ou le supprimer (il faut toucher deux fois).'],

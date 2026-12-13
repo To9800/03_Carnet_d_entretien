@@ -100,12 +100,12 @@ const attendre = async (p, relu) => { await p.waitForFunction(() => !S.queue.len
   ok(journal.some(q => q.action === 'facmail-ignorer' && q.id === 'm1-0'), 'ignorer : 2e appui');
   // sinistre
   await p.evaluate(() => { fermer(); ouvrirExport(); }); await p.waitForSelector('[data-act="x-sin"]'); await p.click('[data-act="x-sin"]');
-  await p.click('[data-act="s-type"][data-v="Vol"]'); await p.fill('#s-desc', 'Porte forcée'); await p.click('[data-act="s-bien"]');
+  await p.click('[data-act="s-type"][data-v="Vol"]'); await p.fill('#s-desc', 'Porte forcée'); await p.fill('#s-plainte', 'Plainte du 12/12, récépissé 123'); await p.click('[data-act="s-bien"]');
   ok((await p.inputValue('#s-desc')) === 'Porte forcée', 'sinistre : le texte reste en cochant un bien');
   await p.screenshot({ path: OUT + '/sinistre-111-390.png', fullPage: true });
   await p.click('[data-act="x-go"]'); await p.waitForTimeout(600);
   const ex = journal.find(q => q.action === 'export');
-  ok(ex && ex.sinistre && ex.sinistre.type === 'Vol' && ex.sinistre.description === 'Porte forcée' && ex.sinistre.biens.length === 1 && ex.sinistre.biens[0].row === 5, 'sinistre : envoyé (Vol, circonstances, 1 bien)');
+  ok(ex && ex.sinistre && ex.sinistre.type === 'Vol' && ex.sinistre.description === 'Porte forcée' && ex.sinistre.biens.length === 1 && ex.sinistre.biens[0].row === 5 && ex.sinistre.plainte === 'Plainte du 12/12, récépissé 123' && !!ex.sinistre.decouverte, 'sinistre : envoyé (Vol, circonstances, 1 bien)');
   ok(!errs.length, '2.2 · aucune erreur JS ' + errs.join(' | '));
   await ctx.close(); await b.close(); console.log('captures : ' + OUT); console.log(ko ? `→ ${ko} échec(s)` : '→ Nouveautés 1.11 : tout est vert'); process.exit(ko ? 1 : 0);
 })();
