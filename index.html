@@ -978,7 +978,7 @@ function lireDuree(txt) {
   const s = String(txt || '').toLowerCase().replace(',', '.').replace(/\s+/g, '');
   if (!s) return '';
   let m;
-  if ((m = s.match(/^(\d+(?:\.\d+)?)h(?:(\d{1,2})(?:min|mn|m)?)?$/))) return Math.round(+m[1] * 60 + (+m[2] || 0));
+  if ((m = s.replace(/heures?/, 'h').match(/^(\d+(?:\.\d+)?)h(?:(\d{1,2})(?:min|mn|m)?)?$/))) return Math.round(+m[1] * 60 + (+m[2] || 0));
   if ((m = s.match(/^(\d+):(\d{2})$/))) return +m[1] * 60 + +m[2];
   if ((m = s.match(/^(\d+)(?:min|mn|m)?$/))) return +m[1];
   return NaN;
@@ -1018,7 +1018,7 @@ function rendreFait() {
       <label class="chip ${autre ? 'on' : ''}" style="position:relative">📅 ${autre ? fr(f.date) : 'Autre date'}<input type="date" id="fdate" max="${today()}" value="${esc(f.date)}" style="position:absolute;inset:0;opacity:0"></label></div>
     <div class="lbl">Durée <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div>
     <div class="chips wrap"><button class="chip ${!f.duree ? 'on' : ''}" data-act="f-duree" data-v="">—</button>${durees.map(d => `<button class="chip ${+f.duree === d && !f.libre ? 'on' : ''}" data-act="f-duree" data-v="${d}">${fmtDuree(d)}</button>`).join('')}</div>
-    <input class="field" id="fduree" inputmode="text" placeholder="Autre durée : ex. 3h, 2h30 ou 200" value="${esc(f.libre ? (f.dureeTxt != null ? f.dureeTxt : fmtDuree(f.duree)) : '')}" maxlength="12" style="margin-top:6px">
+    <input class="field" id="fduree" inputmode="text" placeholder="Autre durée : ex. 3h, 2h30 ou 200" value="${esc(f.libre ? (f.dureeTxt != null ? f.dureeTxt : fmtDuree(f.duree)) : '')}" maxlength="12" style="margin-top:6px;min-height:44px">
     <div class="err" id="f-err"></div>
     ${f.mode === 'fait' && t.freq ? `<div class="note">Prochain passage calculé : <b class="mono">${fr(plusFreq(f.date, t.freq))}</b> (${esc(t.freqTxt || freqTxt(t.freq))})</div>` : ''}
     <button class="go" data-act="f-ok">${f.mode === 'maj' ? 'Enregistrer' : '✓ Enregistrer le passage'}</button>
@@ -1215,13 +1215,13 @@ function ouvrirLudo() {
     ${sv2('jeuxAjout') ? '<button class="go" data-act="jeu-new" style="margin-bottom:8px">＋ Ajouter un jeu</button>' : ''}
     <div class="list" id="llist">${listeJeux()}</div>
     ${EST_T3 ? '<button class="go sec2" data-act="export-ludo">📄 Exporter la ludothèque (PDF / Word)</button>' : ''}
-    <div class="note">Liste tenue à jour depuis MyLudo : réexporte ta ludothèque et dépose le fichier dans le Drive (MyLudo (exports)).</div>`);
+    <div class="note">${sv2('jeuxAjout') ? 'Un jeu acheté ? « ＋ Ajouter un jeu » : il s\'inscrit dans l\'onglet « Jeux de société » du Sheet, comme ceux venus de MyLudo.' : 'Liste tenue à jour depuis MyLudo : réexporte ta ludothèque et dépose le fichier dans le Drive (MyLudo (exports)).'}</div>`);
 }
 function listeJeux() {
   const q = norm(S.lq || ''), f = S.lf;
   const L = (S.d.jeux || []).filter(j => (!q || norm([j.titre, j.editeur, j.type].join(' ')).includes(q))
     && (!f || (f === 'Jeu' ? j.type !== 'Extension' && j.type !== 'Accessoire' : f === 'prix' ? !j.valeur : f === 'non' ? !j.assure : j.type === f)));
-  if (!L.length) return '<div class="empty">Aucun jeu ne correspond</div>';
+  if (!L.length) return `<div class="empty">${(S.d.jeux || []).length || q || f ? 'Aucun jeu ne correspond' : 'Aucun jeu pour l\'instant' + (sv2('jeuxAjout') ? ' : « ＋ Ajouter un jeu »' : '')}</div>`;
   return L.map(j => `<div class="item ${j.row ? 'tap' : ''} ${j.pending ? 'pending' : ''}" ${j.row ? `data-act="jeu" data-row="${esc(j.row)}"` : ''} ${j.assure ? '' : 'style="opacity:.5"'}>
     <div class="grow"><div class="ttl">${esc(j.titre)}</div><div class="desc">${esc(j.editeur || '')}</div>
     <div class="meta"><span class="badge">${esc(j.type)}</span>${j.sleeve ? '<span class="badge">sleevé</span>' : ''}${j.insert ? '<span class="badge">insert</span>' : ''}${j.proprio ? `<span class="badge warn">à ${esc(j.proprio)}</span>` : ''}${!j.assure ? '<span class="badge warn">non assuré</span>' : ''}</div></div>
@@ -1480,6 +1480,7 @@ function rendreExport() {
     ${P.map(p => `<div class="lbl" style="margin-top:8px;opacity:.7">${esc(p)}</div><div class="list">${I.filter(b => b.row && b.piece === p).map(b => `<div class="item tap" data-act="s-bien" data-id="${esc(b.id)}" ${s.biens.has(b.id) ? '' : 'style="opacity:.6"'}><span style="font-size:18px">${s.biens.has(b.id) ? '☑️' : '⬜'}</span><div class="grow"><div class="ttl">${esc(b.objet)}</div><div class="desc">${b.prix ? e0(b.prix) : 'prix ?'}${b.facture ? ' · facture' : ''}${b.photo ? ' · photo' : ''}</div></div></div>`).join('')}</div>`).join('')}
     <div class="lbl">Factures</div><div class="chips wrap"><button class="chip ${f.annexes ? 'on' : ''}" data-act="x-ann" data-v="1">Jointes en annexe</button><button class="chip ${!f.annexes ? 'on' : ''}" data-act="x-ann" data-v="0">Fiches seules</button></div>
     <button class="go" data-act="x-go" ${s.biens.size && !f.envoi ? '' : 'disabled'}>${f.envoi ? 'Lancement…' : '🚨 Générer le dossier sinistre'}</button>
+    ${s.biens.size ? '' : '<p class="muted" style="font-size:12.5px;margin:6px 2px 0;text-align:center">Coche au moins un bien touché</p>'}
     <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px 0">Couverture « Dossier sinistre » (nature, date, circonstances), puis une fiche par bien touché avec photos et factures. À envoyer à ton assureur avec ta déclaration.</p>`;
   } else if (!enCours && f.ludo) {
     h += `<div class="kv" style="margin-top:10px"><div>Jeux et extensions</div><div><b>${J.length}</b> · ${e0(valeurLudo())}</div>
@@ -2095,7 +2096,7 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
     ['🚦 Les états', '<b>En retard</b> dès le lendemain de la date prévue · <b>Sous 30 jours</b> : à caler dans l\'agenda · <b>RAS</b> : rien à signaler · <b>Jamais faites</b> : à planifier une 1re fois.'],
     ['✉️ Le mail', 'Le matin où une tâche arrive à échéance, un mail part, <b>une seule fois</b> : jamais de relance. La tâche reste en retard dans l\'appli jusqu\'à « C\'est fait ».'],
     ['📒 Historique', 'Tous les passages notés. Touche un passage pour corriger sa date ou sa durée, ou le supprimer (il faut toucher deux fois).'],
-    peutAjouter() && ['＋ Nouvelle tâche', 'En bas de l\'onglet Entretien : « Ajouter une tâche » (zone, élément, ce qu\'il faut faire, fréquence en mois). Elle arrive en « Jamais faite » ; note son premier passage avec FAIT. Pour la corriger : touche-la, « Modifier la tâche » (même son nom, et « Mes notes » pour tes astuces ou références ; elle se supprime tant qu\'aucun passage n\'est noté).'],
+    peutAjouter() && ['＋ Nouvelle tâche', 'En bas de l\'onglet Entretien : « Ajouter une tâche » (zone, élément, ce qu\'il faut faire, fréquence en mois). Elle arrive en « Jamais faite » ; note son premier passage avec FAIT. Pour la corriger : touche-la, « Modifier la tâche » (même son nom' + (aNotes() ? ', et « Mes notes » pour tes astuces ou références' : '') + ' ; elle se supprime tant qu\'aucun passage n\'est noté).'],
     (sv2('zones') || peutAjouter()) && ['🏷 Personnaliser', 'Réglages › « Personnaliser le carnet » : renommer une zone' + (peutAjouter() ? ', retirer d\'un coup les tâches de départ qui ne te concernent pas' : '') + (sv2('plafondModifiable') && mod('inventaire') ? ', changer le plafond de l\'assurance' : '') + '.'],
     mod('consommables') && ['🧴 Consommables', 'Dans l\'onglet Entretien : les produits d\'entretien et ce qu\'il reste à racheter.']
   ]);
@@ -2121,7 +2122,7 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
   ]);
   h += bloc('Le jeu', [
     ['🎬 À l\'affiche', 'En haut de l\'accueil : la chose la plus urgente à faire, avec la scène de sa zone. En retard, le décor se dégrade ; ‹ › pour voir les suivantes. Quand tout est à jour : relâche' + (EST_T3 ? ', la salle ciné est à toi.' : ' !')],
-    ['🐟 Aquarium', 'Un poisson par trophée gagné (Réglages : on peut le masquer). L\'eau se trouble quand des tâches sont en retard. ' + (EST_T3 ? 'Le filtre fait des bulles, sauf si l\'entretien de l\'aquarium est en retard.' : '')],
+    ['🐟 Aquarium', 'Un poisson par trophée gagné (masqué au départ : Réglages › « Aquarium sur l\'accueil » pour l\'afficher). L\'eau se trouble quand des tâches sont en retard. ' + (EST_T3 ? 'Le filtre fait des bulles, sauf si l\'entretien de l\'aquarium est en retard.' : '')],
     ['🔥 Série', 'Nombre de semaines d\'affilée (du lundi au dimanche) sans aucune tâche en retard.'],
     ['🎞 Pellicule', 'Un photogramme par mois : ★ si le mois entier s\'est passé sans retard, sinon la part des jours sans retard.'],
     ['🏆 Trophées', 'Calculés à partir de ton historique' + (inv ? ' et de l\'inventaire' : '') + '. Une fois gagné, un trophée reste gagné. Touche un trophée pour voir comment l\'obtenir.'],
@@ -2175,7 +2176,7 @@ const tachesDepart = () => S.d.entretien.filter(t => t.row && !t.pending && !t.d
 function ouvrirPlafond() {
   S.form = { mode: 'plafond' };
   ouvrir(tete('Plafond de l\'assurance', 'Le capital mobilier de ton contrat d\'habitation') + `
-    <div class="lbl">Montant en €</div><input class="field mono" id="pf-v" inputmode="numeric" value="${+S.d.plafond || ''}" placeholder="Ex. 28000" maxlength="9">
+    <div class="lbl">Montant en €</div><input class="field mono" id="pf-v" inputmode="numeric" value="${+S.d.plafond ? (+S.d.plafond).toLocaleString('fr-FR') : ''}" placeholder="Ex. 28000" maxlength="9">
     <div class="err" id="pf-err"></div>
     <p class="muted" style="font-size:12.5px;font-style:italic;margin:6px 2px 10px">Un seul mail d'alerte quand tes biens dépassent 95 % de ce montant. Laisse vide (ou 0) pour ne suivre aucun plafond.</p>
     <button class="go" data-act="pf-ok">Enregistrer</button>`);
@@ -2192,7 +2193,7 @@ function ouvrirZones(edit) {
   const Z = zonesCarnet();
   ouvrir(tete('Mes zones', 'Touche une zone pour la renommer') + `<div class="list">${Z.map(z => edit === z
     ? `<div class="item"><div class="grow"><input class="field" id="z-nom" value="${esc(z)}" maxlength="40"><div class="err" id="z-err"></div><div class="btnrow" style="margin-top:6px"><button class="go" data-act="z-ok">Renommer</button><button class="go sec2" data-act="zones">Annuler</button></div></div></div>`
-    : `<div class="item tap" data-act="zone-edit" data-z="${esc(z)}"><div class="grow"><div class="ttl">${esc(z)}</div><div class="desc">${S.d.entretien.filter(t => t.zone === z).length} tâches</div></div><span class="badge">✏️</span></div>`).join('')}</div>
+    : `<div class="item tap" data-act="zone-edit" data-z="${esc(z)}"><div class="grow"><div class="ttl">${esc(z)}</div><div class="desc">${(n => n + ' tâche' + (n > 1 ? 's' : ''))(S.d.entretien.filter(t => t.zone === z).length)}</div></div><span class="badge">✏️</span></div>`).join('')}</div>
     <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px">Le nouveau nom s'applique à toutes les tâches de la zone, dans l'appli et dans le Google Sheet. Pour une nouvelle zone : « ＋ Ajouter une tâche ».</p>`);
   const i = $('#z-nom'); if (i) { i.focus(); i.select(); }
 }
@@ -2214,7 +2215,7 @@ function ouvrirTri() {
   S.form = S.form && S.form.mode === 'tri' ? S.form : { mode: 'tri', retirer: new Set() };
   const f = S.form, Z = [...new Set(D.map(t => t.zone))];
   ouvrir(tete('Trier les tâches de départ', 'Les tâches jamais faites. Décoche celles qui ne te concernent pas.') + Z.map(z => `<div class="lbl">${esc(z)}</div><div class="list">${D.filter(t => t.zone === z).map(t => `<div class="item tap" data-act="tri-t" data-id="${esc(t.id)}" ${f.retirer.has(t.id) ? 'style="opacity:.45"' : ''}><span style="font-size:20px">${f.retirer.has(t.id) ? '⬜' : '✅'}</span><div class="grow"><div class="ttl">${esc(t.element)}</div><div class="desc">${esc(t.intervention || '')} · ${esc(t.freqTxt || '')}</div></div></div>`).join('')}</div>`).join('') + `
-    <button class="go ${f.retirer.size ? 'danger' : ''}" data-act="tri-ok" ${f.retirer.size ? '' : 'disabled'}>${f.retirer.size ? (f.arm ? 'Touche encore : retirer ' : 'Retirer les ') + f.retirer.size + ' tâche' + (f.retirer.size > 1 ? 's' : '') + ' décochée' + (f.retirer.size > 1 ? 's' : '') : 'Tout est gardé'}</button>
+    <button class="go ${f.retirer.size ? 'danger' : ''}" data-act="tri-ok" ${f.retirer.size ? '' : 'disabled'}>${f.retirer.size ? (f.arm ? 'Touche encore : retirer ' : f.retirer.size > 1 ? 'Retirer les ' : 'Retirer ') + f.retirer.size + ' tâche' + (f.retirer.size > 1 ? 's' : '') + ' décochée' + (f.retirer.size > 1 ? 's' : '') : 'Tout est gardé'}</button>
     <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px">Les tâches retirées disparaissent aussi du Google Sheet. Tu pourras toujours en ajouter avec « ＋ Ajouter une tâche ».</p>`);
 }
 function validerTri() {
@@ -2272,9 +2273,9 @@ function ouvrirFacMail() {
   FM.forEach(x => {
     const lu = x.lu || {};
     h += `<div class="list" style="margin-bottom:8px"><div class="item"><span>📄</span><div class="grow"><div class="ttl">${esc(x.sujet || x.nom || 'Facture')}</div>
-      <div class="desc">${esc(x.de || '')}${x.date ? ' · ' + fr(x.date) : ''}${lu.montant ? ' · <b>' + e2(lu.montant) + '</b>' : ''}${lu.magasin ? ' · ' + esc(lu.magasin) : ''}</div>
+      <div class="desc">${esc(String(x.de || '').replace(/<[^>]*>?/g, '').trim())}${x.date ? ' · ' + fr(x.date) : ''}${lu.montant ? ' · <b>' + e2(lu.montant) + '</b>' : ''}${lu.magasin ? ' · ' + esc(lu.magasin) : ''}</div>
       ${f.choix === x.id ? `<div class="lbl">Ranger sur quel bien ?</div><input class="field" id="fm-q" type="search" placeholder="Chercher un bien…" value="${esc(f.q)}"><div class="list" id="fm-biens" style="max-height:260px;overflow:auto">${listeBiensFm(f.q)}</div>` : ''}
-      <div class="btnrow" style="margin-top:6px"><a class="go sec2" href="${hrefSur(x.fichier)}" target="_blank" rel="noopener">Voir</a>${f.choix === x.id ? '<button class="go sec2" data-act="fm-annuler">Annuler</button>' : `<button class="go" data-act="fm-choisir" data-id="${esc(x.id)}">Ranger</button><button class="go sec2 ${f.ign === x.id ? 'danger' : ''}" data-act="fm-ignorer" data-id="${esc(x.id)}">${f.ign === x.id ? 'Confirmer' : 'Ignorer'}</button>`}</div>
+      <div class="btnrow" style="margin-top:6px"><a class="go sec2" href="${hrefSur(x.fichier)}" target="_blank" rel="noopener">Voir</a>${f.choix === x.id ? '<button class="go sec2" data-act="fm-annuler">Annuler</button>' : `<button class="go" data-act="fm-choisir" data-id="${esc(x.id)}">Ranger</button><button class="go sec2 ${f.ign === x.id ? 'danger' : ''}" data-act="fm-ignorer" data-id="${esc(x.id)}">${f.ign === x.id ? 'Oui, ignorer' : 'Ignorer'}</button>`}</div>
       </div></div></div>`;
   });
   h += `<button class="go sec2" data-act="fm-scan" ${f.scan ? 'disabled' : ''}>${f.scan ? 'Recherche dans Gmail…' : '🔎 Chercher maintenant dans Gmail'}</button>
