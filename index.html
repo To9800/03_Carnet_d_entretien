@@ -1030,12 +1030,12 @@ function ouvrirTache(el) {
 
 /* ---------- saisie d'un passage ---------- */
 function ouvrirFait(el, passage) {
-  const t = S.d.entretien.find(x => x.element === el); if (!t) return;
+  const t = S.d.entretien.find(x => x.element === el); if (!t && !passage) return;   // 1.13.1 : le passage d'une tâche supprimée reste modifiable
   S.form = passage ? { mode: 'maj', id: passage.id, el, date: passage.date, duree: passage.duree || '', libre: !!passage.duree && ![10, 15, 30, 45, 60, 90, 120, 180].includes(+passage.duree) } : { mode: 'fait', el, date: today(), duree: '' };
   rendreFait();
 }
 function rendreFait() {
-  const f = S.form, t = S.d.entretien.find(x => x.element === f.el);
+  const f = S.form, t = S.d.entretien.find(x => x.element === f.el) || { element: f.el, intervention: 'tâche supprimée du carnet' };
   const jours = [[today(), "Aujourd'hui"], [addDays(today(), -1), 'Hier'], [addDays(today(), -2), 'Avant-hier']];
   const autre = !jours.some(j => j[0] === f.date);
   const durees = [10, 15, 30, 45, 60, 90, 120, 180];   // 1.11 : jusqu'à 3 h, et une durée libre au-delà
@@ -1061,10 +1061,11 @@ function validerFait() {
     else if (!(m >= 1 && m <= 1440)) { const e = $('#f-err'); if (e) e.textContent = 'Durée non comprise : écris par exemple 3h, 2h30 ou 200 (minutes), 24 h au plus'; return; }
     else f.duree = m;
   }
+  if (f.mode !== 'maj' && !t) { fermer(); toast('Cette tâche a été supprimée'); return; }
   fermer();
   if (f.mode === 'maj') {
     const h = S.d.historique.find(x => x.id === f.id); if (!h) return;
-    h.date = f.date; h.duree = f.duree ? +f.duree : ''; h.pending = true; recalc(t); rendre(true);
+    h.date = f.date; h.duree = f.duree ? +f.duree : ''; h.pending = true; if (t) recalc(t); rendre(true);
     toast('Passage modifié'); enfiler({ op: 'maj', id: h.id }); return;
   }
   const h = { id: uid(), date: f.date, element: f.el, zone: t.zone, duree: f.duree ? +f.duree : '', pending: true };

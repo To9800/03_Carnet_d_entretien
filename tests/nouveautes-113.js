@@ -57,6 +57,20 @@ const lancer = async (serveur) => {
   const del = journal.find(q => q.action === 'tache-del');
   ok(del && del.avecPassages === true && del.row === 7 && del.attendu.element === 'VMC bouches', 'envoi : tache-del ligne 7 avec avecPassages');
   ok(await p.evaluate(() => !S.d.entretien.some(t => t.element === 'VMC bouches') && S.d.historique.some(h => h.element === 'VMC bouches')), 'tâche retirée, passages gardés');
+  // 1.13.1 : un passage d'une tâche supprimée se corrige et se supprime depuis l'Historique
+  await p.evaluate(() => { S.tab = 'histo'; rendre(); });
+  const hid = await p.evaluate(() => S.d.historique.find(h => h.element === 'VMC bouches').id);
+  await p.click(`[data-act="passage"][data-id="${hid}"]`); await p.waitForSelector('[data-act="f-ok"]');
+  ok(/tâche supprimée du carnet/.test(await p.textContent('#sheet')), 'passage d\'une tâche supprimée : la fiche s\'ouvre');
+  await p.screenshot({ path: OUT + '/passage-orphelin-113-390.png' });
+  await p.click('[data-act="f-duree"][data-v="30"]'); await p.click('[data-act="f-ok"]');
+  await p.waitForFunction(() => !S.queue.length && !S.busy, null, { timeout: 8000 });
+  const mj = journal.find(q => q.action === 'passage-maj');
+  ok(mj && +mj.duree === 30 && mj.attendu.element === 'VMC bouches', 'correction envoyée (durée 30 min)');
+  await p.click(`[data-act="passage"][data-id="${hid}"]`); await p.waitForSelector('[data-act="f-del"]');
+  await p.click('[data-act="f-del"]'); await p.waitForTimeout(700); await p.click('[data-act="f-del"]');
+  await p.waitForFunction(() => !S.queue.length && !S.busy, null, { timeout: 8000 });
+  ok(journal.some(q => q.action === 'fait-annuler' && q.attendu.element === 'VMC bouches') && !(await p.evaluate(() => S.d.historique.some(h => h.element === 'VMC bouches'))), 'suppression envoyée, passage retiré');
   // couper les mails
   await p.evaluate(() => ouvrirReglages()); await p.click('[data-act="mails-bascule"]');
   await p.waitForFunction(() => !S.queue.length && !S.busy, null, { timeout: 8000 });
