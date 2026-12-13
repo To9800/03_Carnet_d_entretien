@@ -10,7 +10,7 @@ const PIRATE = 'AKfycbPIRATEPIRATEPIRATEPIRATEPIRATE_0123456789';
     await p.goto(BASE + '#s=' + PIRATE); await p.waitForTimeout(1200);
     const t = await p.evaluate(() => document.body.innerText);
     ok(/Ouvrir ce carnet/i.test(t), 'lien inconnu sans clé : « Ouvrir ce carnet ? » demandé');
-    ok(await p.evaluate(() => !URL_CARNET.includes('PIRATE')), 'le carnet ouvert reste celui de Théo tant qu\'on n\'a pas dit oui');
+    ok(await p.evaluate(() => !URL_CARNET.includes('PIRATE')), 'le carnet ouvert reste celui du T3 tant qu\'on n\'a pas dit oui');
     await p.screenshot({ path: OUT + '/hameconnage-apres.png' });
     if (await p.$('#kin')) { await p.fill('#kin', 'cle-test').catch(() => {}); await p.click('#kgo').catch(() => {}); await p.waitForTimeout(800); }
     ok(!j.some(x => x._url.includes('PIRATE')), 'aucune requête (ni clé) partie vers le faux carnet');

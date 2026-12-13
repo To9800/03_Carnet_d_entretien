@@ -379,10 +379,10 @@ html[data-theme="nuit"] .tag,html[data-theme="cine"] .tag{filter:saturate(.85) b
 <script src="version.js"></script>
 <script>
 /* ================= CONFIG ================= */
-// 1.9.2 : copie figée (fabriquée par outils/figer.py) : { dossier, id, nom }. null = l'appli normale de Théo.
+// 1.9.2 : copie figée (fabriquée par outils/figer.py) : { dossier, id, nom }. null = l'appli normale du T3.
 // 1.9.3 : id null = version commune (Mon_Carnet) sans carnet par défaut : au 1er lancement, on colle le lien de SON carnet.
 const FIGE = null;
-// Carnet par défaut (celui de Théo, ou celui de la copie figée). Un autre carnet s'ouvre par son lien …/#s=<id du script>.
+// Carnet par défaut (celui du T3, ou celui de la copie figée). Un autre carnet s'ouvre par son lien …/#s=<id du script>.
 const API_URL = FIGE ? (FIGE.id ? 'https://script.google.com/macros/s/' + FIGE.id + '/exec' : null) : 'https://script.google.com/macros/s/AKfycbwsDzmjF3b4PLGZkLthvBPz9nFj_FIQZQOYNMTvDaFgAS8nYkpoOk18S94G_va4QJnnxQ/exec';
 const PFX = FIGE ? 'cf-' + FIGE.dossier + '.' : 'carnet.';   // données du téléphone : une copie figée ne touche jamais à celles de l'appli normale
 const NOM_DEFAUT = FIGE ? FIGE.nom : 'Carnet · T3';
@@ -403,7 +403,7 @@ let CARNET_PROPOSE = '';   // id d'un carnet reçu par lien, en attente de « Ou
 function arriveeLien(id) {   // renvoie true si on peut ouvrir tout de suite (carnet déjà connu, ou aucune clé à protéger)
   let actuel = API_URL; try { actuel = JSON.parse(localStorage.getItem(PFX + 'url') || 'null') || API_URL; } catch (e) {}
   if (urlDe(id) === actuel) return false;
-  // 1.10 (agent sécurité) : dans l'appli de Théo, un carnet inconnu demande TOUJOURS « Ouvrir ce carnet ? », même sans clé sur le
+  // 1.10 (agent sécurité) : dans l'appli du T3, un carnet inconnu demande TOUJOURS « Ouvrir ce carnet ? », même sans clé sur le
   // téléphone (sinon un faux lien recueillerait la clé tapée ensuite). Mon carnet (sans carnet par défaut) : inchangé.
   if (id === idDe(API_URL) || id === ID_ESSAI || connus()[id] || (!API_URL && !clesSurTel().length)) return true;
   CARNET_PROPOSE = id; return false;
@@ -416,9 +416,9 @@ function arriveeLien(id) {   // renvoie true si on peut ouvrir tout de suite (ca
 const URL_CARNET = (function () { try { const u = JSON.parse(localStorage.getItem(PFX + 'url') || 'null'); return idDe(u) ? u : API_URL; } catch (e) { return API_URL; } })();
 const SANS_CARNET = !URL_CARNET;   // version commune, rien d'ouvert encore
 const DEFAUT = !!API_URL && URL_CARNET === API_URL, ESSAI = idDe(URL_CARNET) === ID_ESSAI;
-const EST_T3 = DEFAUT && !FIGE;   // le carnet T3 de Théo (aquarium, salle ciné, inventaire complet)
-// 1.9.3 (carnet-utilisateur) : hors du T3, on parle d'« assurance » et pas de la MAIF de Théo
-const AS_DE = 'd\'assurance', AS_NOM = 'Assurance';   // 1.11 (Théo) : « dossier d'assurance », plus « MAIF »
+const EST_T3 = DEFAUT && !FIGE;   // le carnet T3 (aquarium, salle ciné, inventaire complet)
+// 1.9.3 (carnet-utilisateur) : hors du T3, on parle d'« assurance » et pas de la MAIF du T3
+const AS_DE = 'd\'assurance', AS_NOM = 'Assurance';   // 1.11 : « dossier d'assurance », plus « MAIF »
 const NS = nsDe(idDe(URL_CARNET));
 const COMMUN = { theme: 1, tab: 1, url: 1, connus: 1, dernier: 1 };   // réglages communs à tous les carnets du téléphone
 const lienCarnet = () => location.origin + location.pathname + '#s=' + idDe(URL_CARNET);
@@ -2138,7 +2138,7 @@ function ouvrirReglages() {
   S.form = { mode: 'reglages' };
   ouvrir(tete('Réglages') + `
     <div class="kv">
-      <div>Mail d'échéance</div><div>${sv.mailPause ? (EST_T3 ? '⏸ en pause tant que le fichier est chez Théo' : '⏸ en pause pour l\'instant') : sv.mailActif ? '✅ actif · une seule fois par tâche, le matin de son échéance' : ESSAI ? 'aucun mail dans le carnet d\'essai' : EST_T3 ? '⚠️ inactif : lance « installer » dans Apps Script' : '⚠️ inactif'}</div>
+      <div>Mail d'échéance</div><div>${sv.mailPause ? (EST_T3 ? '⏸ en pause tant que le fichier est chez son propriétaire d\'origine' : '⏸ en pause pour l\'instant') : sv.mailActif ? '✅ actif · une seule fois par tâche, le matin de son échéance' : ESSAI ? 'aucun mail dans le carnet d\'essai' : EST_T3 ? '⚠️ inactif : lance « installer » dans Apps Script' : '⚠️ inactif'}</div>
       <div>Envoyé à</div><div>${esc(sv.destinataire || '—')}</div>
       <div>Dernier mail</div><div class="mono">${sv.dernierMail ? new Date(sv.dernierMail).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'aucun pour l\'instant'}</div>
       <div>Écritures</div><div>${S.queue.filter(o => !o.facultatif).length + S.facAttente.size ? (S.queue.filter(o => !o.facultatif).length + S.facAttente.size) + ' en attente d\'envoi' : 'tout est enregistré'}</div>
@@ -2417,15 +2417,13 @@ async function testerConnexion() {
   if (S.form && S.form.mode === 'sante') { await ouvrirSante(); const b = box(); if (b) b.innerHTML = `<div class="note">${msg}</div>`; }
 }
 
-/* 1.9.1 : modules par carnet. Le script peut dire lesquels il a (serveur.modules) ; sinon on ne devine que pour le carnet
-   T4 connu (entretien, contacts, consommables), et tout est affiché pour les autres (un carnet neuf vide doit pouvoir
-   ajouter son 1er bien). L'entretien est toujours là. */
-const ID_T4 = 'AKfycbysEJTeMDjtS2WHicGgse_l9PJ0h6NL7mYTExIOTW1_aHGp31UzkBzhhTmnsFg1NXsy';
+/* 1.9.1 : modules par carnet. Le script dit lesquels il a (serveur.modules, depuis le script 2.0) ; sinon tout est affiché
+   (un carnet neuf vide doit pouvoir ajouter son 1er bien). L'entretien est toujours là.
+   1.11 : plus d'adresse de carnet écrite en dur ici (tous les scripts en ligne donnent leurs modules). */
 function mod(m) {
   if (m === 'entretien' || EST_T3) return true;   // le carnet principal T3 a toujours tout
   const sm = S.d && S.d.serveur && S.d.serveur.modules;
   if (Array.isArray(sm)) return sm.includes(m);
-  if (idDe(URL_CARNET) === ID_T4) return ['contacts', 'consommables'].includes(m);
   return true;
 }
 /* 1.9.1 : carnet d'essai. Données inventées (dates calées sur aujourd'hui) ; les saisies restent dans le téléphone. */

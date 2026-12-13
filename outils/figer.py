@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fabrique une COPIE FIGÉE de l'appli pour un carnet remis à quelqu'un (règle de Théo : après la remise, plus aucune
+"""Fabrique une COPIE FIGÉE de l'appli pour un carnet remis à quelqu'un (règle : après la remise, plus aucune
 mise à jour). La copie vit dans fige/<dossier>/ et ne sera plus jamais modifiée une fois « definitif » à True.
 
     python3 outils/figer.py <nom>     → (re)fabrique une copie fige/<nom>/ (aucune pour l'instant)
@@ -15,7 +15,7 @@ import hashlib, json, os, re, shutil, sys
 
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FIGES = {
-    # Version commune (dépôt privé Mon_Carnet, Cloudflare Pages) pour toutes les personnes à qui Théo transfère un Sheet.
+    # Version commune (dépôt privé Mon_Carnet, Cloudflare Pages) pour toutes les personnes à qui on transfère un Sheet.
     "commun": {"id": None, "nom": "Mon carnet", "court": "", "definitif": False, "externe": True},
     # (24/11) l'ancienne copie fige/t4/ est remplacée par la version commune ci-dessus (https://mon-carnet-cs7.pages.dev/).
 }
@@ -28,7 +28,7 @@ def empreinte(d):   # noms ET contenus des fichiers : un fichier renommé, ajout
 def fabriquer(nom, c, sortie=None):
     if c.get("externe") and not sortie: sys.exit(f"✗ {nom} se fabrique dans son propre dépôt : python3 outils/figer.py {nom} <dossier du dépôt>")
     dest = os.path.abspath(sortie) if sortie else os.path.join(RACINE, "fige", nom)
-    if c["definitif"] and os.path.exists(dest): sys.exit(f"✗ fige/{nom} est définitive : on n'y touche plus (règle de Théo).")
+    if c["definitif"] and os.path.exists(dest): sys.exit(f"✗ fige/{nom} est définitive : on n'y touche plus (règle du carnet).")
     os.makedirs(dest, exist_ok=True)
     for f in FICHIERS:
         if f.endswith(".png"): shutil.copyfile(os.path.join(RACINE, f), os.path.join(dest, f))
@@ -58,7 +58,7 @@ Servie par Cloudflare Pages depuis ce dépôt privé : https://mon-carnet-cs7.pa
 
 - Au premier lancement, l'appli demande le **lien de ton carnet** (reçu par message), puis ta **clé**. Ils restent sur ton téléphone.
 - **Tes données sont dans ton fichier Google**, jamais ici : ce dépôt ne contient que le programme.
-- Version **figée** (appli {version0}) : elle ne change pas toute seule. Fabriquée depuis l'appli de Théo par `outils/figer.py commun`
+- Version **figée** (appli {version0}) : elle ne change pas toute seule. Fabriquée depuis l'appli du T3 par `outils/figer.py commun`
   (dépôt 03_Carnet_d_entretien). Ne rien modifier ici à la main (fichier EMPREINTE).
 """)
     open(os.path.join(dest, "EMPREINTE"), "w").write(empreinte(dest) + "\n")
