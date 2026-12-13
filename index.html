@@ -401,7 +401,9 @@ let CARNET_PROPOSE = '';   // id d'un carnet reçu par lien, en attente de « Ou
 function arriveeLien(id) {   // renvoie true si on peut ouvrir tout de suite (carnet déjà connu, ou aucune clé à protéger)
   let actuel = API_URL; try { actuel = JSON.parse(localStorage.getItem(PFX + 'url') || 'null') || API_URL; } catch (e) {}
   if (urlDe(id) === actuel) return false;
-  if (id === idDe(API_URL) || id === ID_ESSAI || connus()[id] || !clesSurTel().length) return true;
+  // 1.10 (agent sécurité) : dans l'appli de Théo, un carnet inconnu demande TOUJOURS « Ouvrir ce carnet ? », même sans clé sur le
+  // téléphone (sinon un faux lien recueillerait la clé tapée ensuite). Mon carnet (sans carnet par défaut) : inchangé.
+  if (id === idDe(API_URL) || id === ID_ESSAI || connus()[id] || (!API_URL && !clesSurTel().length)) return true;
   CARNET_PROPOSE = id; return false;
 }
 (function () {   // lien d'installation : lu et effacé AVANT tout le reste (historique, bouton retour)
@@ -549,6 +551,7 @@ function nettoyer(d) {
     DATES.forEach(n => { if (n in x && x[n] && !/^\d{4}-\d{2}-\d{2}$/.test(x[n])) x[n] = ''; });
   }); });
   if (d && typeof d.plafond !== 'number') d.plafond = +d.plafond || 0;
+  if (d && Array.isArray(d.historique)) d.historique = d.historique.filter(h => h && h.date && h.element);   // 1.10 : un passage sans date ni tâche ne fait plus planter l'écran
   return d;
 }
 function charger(d) {
