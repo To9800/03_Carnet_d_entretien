@@ -418,7 +418,7 @@ const SANS_CARNET = !URL_CARNET;   // version commune, rien d'ouvert encore
 const DEFAUT = !!API_URL && URL_CARNET === API_URL, ESSAI = idDe(URL_CARNET) === ID_ESSAI;
 const EST_T3 = DEFAUT && !FIGE;   // le carnet T3 de Théo (aquarium, salle ciné, inventaire complet)
 // 1.9.3 (carnet-utilisateur) : hors du T3, on parle d'« assurance » et pas de la MAIF de Théo
-const AS_DE = EST_T3 ? 'MAIF' : 'd\'assurance', AS_NOM = EST_T3 ? 'MAIF' : 'Assurance';
+const AS_DE = 'd\'assurance', AS_NOM = 'Assurance';   // 1.11 (Théo) : « dossier d'assurance », plus « MAIF »
 const NS = nsDe(idDe(URL_CARNET));
 const COMMUN = { theme: 1, tab: 1, url: 1, connus: 1, dernier: 1 };   // réglages communs à tous les carnets du téléphone
 const lienCarnet = () => location.origin + location.pathname + '#s=' + idDe(URL_CARNET);
@@ -695,6 +695,12 @@ function apresAppel(op, res) {
     if (b && res.bien && !suite) Object.assign(b, res.bien, { pending: false });
   }
   if (op.after === 'jeu') { const j = (S.d.jeux || []).find(x => x.row === op.row); if (j) j.pending = false; }
+  if (op.after === 'jeuNeuf') {   // 1.11 : le jeu ajouté reçoit sa ligne (ou retrouve le jeu déjà présent dans le fichier)
+    const J = S.d.jeux || [], j = J.find(x => x.id === op.id);
+    if (j && res.deja && J.some(x => x !== j && x.row === res.row)) S.d.jeux = J.filter(x => x !== j);
+    else if (j) { if (res.jeu) Object.assign(j, res.jeu); j.row = res.row || j.row; j.pending = false; }
+    const lot = S.d.inventaire.find(estLotJeux); if (lot) lot.prix = valeurLudo();
+  }
   if (op.after === 'conso') { const c = (S.d.consommables || []).find(x => x.id === op.id); if (c) { c.row = res.row; c.pending = false; } }
   if (op.after === 'contact') { const c = S.d.contacts.find(x => x.id === op.id); if (c) { c.row = res.row; c.pending = false; } }
 }
@@ -713,7 +719,7 @@ function rendre(silencieux) {
   }
   if ((S.tab === 'inventaire' || S.tab === 'contacts') && S.tab !== q4) S.tab = 'bord';
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.act === 'tab:' + S.tab));
-  const T = { bord: [nomCarnet(), 'Point du ' + frLong(today())], entretien: ['Entretien', 'Une tâche faite ? Appuie sur FAIT.'], histo: ['Historique', 'Tous les passages notés'], contacts: ['Contacts', 'Artisans, syndic, SAV…'], inventaire: ['Inventaire', (EST_T3 ? 'Assurance MAIF · biens' : 'Biens') + ', factures, photos'] }[S.tab];
+  const T = { bord: [nomCarnet(), 'Point du ' + frLong(today())], entretien: ['Entretien', 'Une tâche faite ? Appuie sur FAIT.'], histo: ['Historique', 'Tous les passages notés'], contacts: ['Contacts', 'Artisans, syndic, SAV…'], inventaire: ['Inventaire', (EST_T3 ? 'Assurance · biens' : 'Biens') + ', factures, photos'] }[S.tab];
   $('#htitle').textContent = T[0]; $('#hsub').textContent = (DEFAUT || (FIGE && !FIGE.id) || S.tab === 'bord' ? '' : '📒 ' + nomCarnet() + ' · ') + T[1];   // 1.9 : on voit toujours dans quel carnet on est
   const y = scrollY;
   $('#main').innerHTML = `<div class="view">${banniere()}${({ bord: vBord, entretien: vEntretien, histo: vHisto, inventaire: vInventaire, contacts: vContacts })[S.tab]()}</div>`;
@@ -785,6 +791,7 @@ function ligneTache(t, compact) {
       ${compact ? '' : `<div class="desc">${esc(t.intervention)}</div>`}
       <div class="meta">${compact ? zoneTag(t.zone) : ''}<span class="mono">${t.prochain ? frCourt(t.prochain) : '—'}</span><span class="mono" style="color:${t.etat === 'EN RETARD' ? 'var(--red)' : 'inherit'};font-weight:${t.etat === 'EN RETARD' ? 700 : 400}">${ech(t.jours)}</span>${stamp(t.etat)}</div>
       ${!compact && t.outils ? `<div class="meta">${ICON.tool}<span>${esc(t.outils)}</span></div>` : ''}
+      ${!compact && t.notes ? `<div class="meta"><span>📝 ${esc(t.notes.length > 90 ? t.notes.slice(0, 88) + '…' : t.notes)}</span></div>` : ''}
     </div>
     <button class="fait" data-act="fait" data-el="${esc(t.element)}">${ICON.check}FAIT</button></div>`;
 }
@@ -812,9 +819,12 @@ function vEntretien() {
 
 /* ---------- 1.9.4 : ajouter une tâche d'entretien, une pièce, une catégorie (script 2.0 : serveur.ajouts) ---------- */
 const peutAjouter = () => ESSAI || !!(S.d && S.d.serveur && S.d.serveur.ajouts);
+/* 1.11 (script 2.2) : ce que le script sait faire en plus ; un script plus ancien ne montre rien de nouveau */
+const sv2 = k => ESSAI || !!(S.d && S.d.serveur && S.d.serveur[k]);
+const aNotes = () => sv2('notes');
 const FREQS = [1, 2, 3, 4, 6, 12, 24];
 function ouvrirTacheNew() {
-  S.form = { mode: 'tache', v: { zone: S.fZone || '', element: '', intervention: '', freq: 6, outils: '' }, zoneNeuve: false };
+  S.form = { mode: 'tache', v: { zone: S.fZone || '', element: '', intervention: '', freq: 6, outils: '', notes: '' }, zoneNeuve: false };
   rendreTacheNew();
 }
 const dejaFaite = el => histo().some(h => norm(h.element) === norm(el));
@@ -822,7 +832,7 @@ function ouvrirTacheEdit(el) {   // 1.9.5 : modifier / supprimer une tâche (nom
   const t = S.d.entretien.find(x => x.element === el); if (!t) return;
   // nom figé seulement si un passage de cette tâche attend encore le réseau (sinon le script renomme aussi l'historique)
   const enAttente = S.queue.some(o => (o.op === 'fait' || o.op === 'maj') ? (S.d.historique.find(h => h.id === o.id) || o.h || {}).element === t.element : o.op === 'annuler' && o.attendu && o.attendu.element === t.element);
-  S.form = { mode: 'tache', edit: t.id, v: { zone: t.zone, element: t.element, intervention: t.intervention || '', freq: t.freq || 6, outils: t.outils || '' }, zoneNeuve: false, nomFige: enAttente, aPassages: dejaFaite(t.element) };
+  S.form = { mode: 'tache', edit: t.id, v: { zone: t.zone, element: t.element, intervention: t.intervention || '', freq: t.freq || 6, outils: t.outils || '', notes: t.notes || '' }, zoneNeuve: false, nomFige: enAttente, aPassages: dejaFaite(t.element) };
   rendreTacheNew();
 }
 function rendreTacheNew() {
@@ -834,9 +844,10 @@ function rendreTacheNew() {
     ${f.zoneNeuve ? `<input class="field" id="t-zone" value="${esc(v.zone)}" placeholder="Ex. Jardin" maxlength="40">` : ''}
     <div class="lbl">Élément *</div><input class="field" id="t-element" value="${esc(v.element)}" placeholder="Ex. Chaudière" maxlength="80" ${f.nomFige ? 'readonly style="opacity:.6"' : ''}>
     ${f.nomFige ? '<div class="muted" style="font-size:12px;margin-top:3px">Un passage de cette tâche attend le réseau : tu pourras la renommer quand il sera parti.</div>' : f.edit && f.aPassages ? '<div class="muted" style="font-size:12px;margin-top:3px">Ses passages déjà notés suivront le nouveau nom.</div>' : ''}
-    <div class="lbl">Ce qu'il faut faire</div><textarea class="field" id="t-intervention" placeholder="Ex. Faire l'entretien annuel" maxlength="300">${esc(v.intervention)}</textarea>
+    <div class="lbl">Ce qu'il faut faire</div><textarea class="field" id="t-intervention" placeholder="Ex. Faire l'entretien annuel" maxlength="500">${esc(v.intervention)}</textarea>
     <div class="lbl">Tous les…</div><div class="chips wrap">${FREQS.map(n => `<button class="chip ${+v.freq === n ? 'on' : ''}" data-act="t-freq" data-v="${n}">${n === 12 ? '1 an' : n === 24 ? '2 ans' : n + ' mois'}</button>`).join('')}</div>
     <div class="lbl">Outillage & produits <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><input class="field" id="t-outils" value="${esc(v.outils)}" maxlength="200">
+    ${aNotes() ? `<div class="lbl">Mes notes <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><textarea class="field" id="t-notes" placeholder="Ex. pyrolyse 2 h 30 + 30 min de préparation ; filtre réf. ABC123" maxlength="1000">${esc(v.notes || '')}</textarea>` : ''}
     ${f.edit ? '' : '<div class="note">Elle apparaîtra en « Jamais faite » : note son premier passage avec FAIT, la prochaine date se calculera seule.</div>'}
     <div class="err" id="t-err"></div>
     <button class="go" data-act="t-save">${f.edit ? 'Enregistrer' : '＋ Ajouter la tâche'}</button>
@@ -844,7 +855,7 @@ function rendreTacheNew() {
     ${f.edit && f.aPassages ? '<div class="muted" style="font-size:12px;margin-top:8px">Elle a déjà des passages notés : elle ne se supprime pas ici, pour ne pas perdre son historique.</div>' : ''}`);
 }
 function lireTacheForm() {
-  const v = S.form.v; ['element', 'intervention', 'outils'].forEach(k => { const e = $('#t-' + k); if (e) v[k] = e.value.trim(); });
+  const v = S.form.v; ['element', 'intervention', 'outils', 'notes'].forEach(k => { const e = $('#t-' + k); if (e) v[k] = e.value.trim(); });
   const z = $('#t-zone'); if (z) v.zone = z.value.trim();
 }
 function modifierTache(t, champs) {
@@ -881,7 +892,7 @@ function enregistrerTache() {
   if (!v.element) { $('#t-err').textContent = "Donne un nom à l'élément"; return; }
   const ici = S.form.edit ? S.d.entretien.find(x => x.id === S.form.edit) : null;
   if (S.d.entretien.some(t => t !== ici && norm(t.element) === norm(v.element))) { $('#t-err').textContent = 'Cette tâche existe déjà dans le carnet'; return; }
-  const champs = { zone: v.zone, element: v.element, intervention: v.intervention, freq: +v.freq, outils: v.outils };
+  const champs = { zone: v.zone, element: v.element, intervention: v.intervention, freq: +v.freq, outils: v.outils, notes: v.notes || '' };
   if (ici) return modifierTache(ici, champs);
   const t = Object.assign({ id: uid(), row: null, freqTxt: freqTxt(+v.freq), dernier: '', prochain: '', jours: null, etat: 'À PLANIFIER', pending: true }, champs);
   S.d.entretien.push(t); sauver();
@@ -895,7 +906,7 @@ function vHisto() {
   const H = histo().slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.row || 1e9) - (a.row || 1e9));
   const m0 = today().slice(0, 7);
   const ceMois = H.filter(h => h.date.slice(0, 7) === m0), min = ceMois.reduce((s, h) => s + (Number(h.duree) || 0), 0);
-  let h = `<div class="inkcards" style="margin-top:0"><div class="ink"><div class="lab">Ce mois-ci</div><div class="val">${ceMois.length}</div><div class="sub">passages · ${min ? min + ' min' : 'durée non notée'}</div></div>
+  let h = `<div class="inkcards" style="margin-top:0"><div class="ink"><div class="lab">Ce mois-ci</div><div class="val">${ceMois.length}</div><div class="sub">passages · ${min ? fmtDuree(min) : 'durée non notée'}</div></div>
     <div class="ink"><div class="lab">Sur 12 mois</div><div class="val">${H.filter(x => x.date > addDays(today(), -365)).length}</div><div class="sub">lignes dans l'historique</div></div></div>`;
   const zones = [...new Set(S.d.entretien.map(t => t.zone))];
   h += `<div class="chips" style="margin-top:12px"><button class="chip ${!S.hZone ? 'on' : ''}" data-act="hzone" data-z="">Toutes</button>${zones.map(z => `<button class="chip ${S.hZone === z ? 'on' : ''}" data-act="hzone" data-z="${esc(z)}">${esc(z)}</button>`).join('')}</div>`;
@@ -910,7 +921,7 @@ function vHisto() {
       h += `<div class="month"><span>${MOIS[d.getMonth()]} ${d.getFullYear()}</span><span>${nb} passage${nb > 1 ? 's' : ''}</span></div><div class="list">`; mois = m;
     }
     h += `<div class="item tap ${x.pending ? 'pending' : ''}" data-act="passage" data-id="${esc(x.id)}"><div class="mono" style="font-size:13px;font-weight:600;width:44px">${frCourt(x.date)}</div>
-      <div class="grow"><div class="ttl">${esc(x.element)}</div><div class="meta">${zoneTag(zoneDe(x.element) || x.zone)}${x.duree ? `<span class="mono">${esc(x.duree)} min</span>` : ''}${x.pending ? '<span>envoi…</span>' : ''}</div></div></div>`;
+      <div class="grow"><div class="ttl">${esc(x.element)}</div><div class="meta">${zoneTag(zoneDe(x.element) || x.zone)}${x.duree ? `<span class="mono">${esc(fmtDuree(x.duree))}</span>` : ''}${x.pending ? '<span>envoi…</span>' : ''}</div></div></div>`;
   });
   return h + '</div>';
 }
@@ -918,16 +929,18 @@ const zoneDe = el => (S.d.entretien.find(t => t.element === el) || {}).zone || '
 
 /* ---------- INVENTAIRE ---------- */
 function vInventaire() {
-  const I = S.d.inventaire, val = valeurMobilier(), pf = S.d.plafond || (EST_T3 ? 28000 : 0), pct = pf ? Math.round(100 * val / pf) : 0;
+  const I = S.d.inventaire, val = valeurMobilier(), pf = sv2('plafondModifiable') ? (+S.d.plafond || 0) : (S.d.plafond || (EST_T3 ? 28000 : 0)), pct = pf ? Math.round(100 * val / pf) : 0;
   const sansPhoto = I.filter(b => !b.photo).length, sansPrix = I.filter(b => !b.prix).length, star = I.filter(b => b.garantie > 2).length;
   let h = `<div class="ink" style="margin-bottom:12px"><div class="lab">Valeur du mobilier</div><div class="val">${e0(val)} ${pf ? `<span style="font-size:14px;font-weight:400;color:var(--light)">/ ${e0(pf)}</span>` : ''}</div>
     ${pf ? `<div class="gauge"><i style="width:${Math.min(pct, 100)}%;background:${pct >= 95 ? 'var(--red)' : pct >= 90 ? 'var(--ora)' : 'var(--yel)'}"></i></div>` : ''}<div class="sub">${I.length} biens${pf ? ` · ${pct} % du plafond ${AS_DE}` : ''} · hors travaux</div></div>`;
   if (pf && pct >= 95) h += `<div class="alerte rouge"><span>⚠️</span><span><b>Plafond ${AS_DE} presque atteint</b><br>Au-delà de ${e0(pf)}, la différence n'est pas remboursée en cas de sinistre : demande un relèvement du capital mobilier.</span></div>`;
   const fin30 = I.filter(b => b.finGarantie && b.finGarantie >= today() && b.finGarantie <= addDays(today(), 30)).sort((a, b) => a.finGarantie < b.finGarantie ? -1 : 1);
   fin30.forEach(b => h += `<button class="alerte" data-act="bien" data-id="${esc(b.id)}"><span>🛡</span><span><b>Garantie : fin le ${fr(b.finGarantie)}</b> (dans ${diffJ(b.finGarantie, today())} j)<br>${esc(b.objet)} · teste-le à fond avant la fin, un défaut constaté avant est pris en charge.</span></button>`);
+  const FM = S.d.facturesMail || [];
+  if (sv2('facturesMail') && FM.length) h += `<button class="expbtn" data-act="facmail"><span class="ic">📬</span><span><b>${FM.length} facture${FM.length > 1 ? 's' : ''} reçue${FM.length > 1 ? 's' : ''} par mail</b><small>À ranger sur le bon bien, ou à ignorer</small></span><span class="chev">›</span></button>`;
   if (EST_T3) h += `<button class="expbtn" data-act="export"><span class="ic">📄</span><span><b>Dossier pour l'assurance</b><small>PDF ou Word · fiches, photos et factures</small></span><span class="chev">›</span></button>`;
   const J = S.d.jeux || [];
-  if (J.length) h += `<button class="expbtn" data-act="ludo"><span class="ic">🎲</span><span><b>Ludothèque</b><small>${J.filter(j => j.assure).length} jeux et extensions assurés · ${e0(valeurLudo())}</small></span><span class="chev">›</span></button>`;
+  if (J.length || (sv2('jeuxAjout') && mod('jeux'))) h += `<button class="expbtn" data-act="ludo"><span class="ic">🎲</span><span><b>Ludothèque</b><small>${J.filter(j => j.assure).length} jeux et extensions assurés · ${e0(valeurLudo())}</small></span><span class="chev">›</span></button>`;
   h += `<div class="search">${ICON.search}<input id="iq" type="search" placeholder="Chercher un objet, une marque, un magasin…" value="${esc(S.iq)}"></div>`;
   const pieces = [...new Set(I.map(b => b.piece))].sort((a, b) => (S.d.listes.pieces.indexOf(a) + 99) % 99 - (S.d.listes.pieces.indexOf(b) + 99) % 99);
   h += `<div class="chips"><button class="chip ${!S.iPiece ? 'on' : ''}" data-act="ipiece" data-p="">Toutes</button>${pieces.map(p => `<button class="chip ${S.iPiece === p ? 'on' : ''}" data-act="ipiece" data-p="${esc(p)}">${esc(p)}<small>${I.filter(b => b.piece === p).length}</small></button>`).join('')}</div>`;
@@ -959,6 +972,17 @@ function listeBiens() {
 /* ================= FEUILLES ================= */
 function ouvrir(html) { $('#sheetIn').innerHTML = html; $('#sheet').scrollTop = 0; $('#veil').classList.add('on'); $('#sheet').classList.add('on'); }
 function fermer() { $('#veil').classList.remove('on'); $('#sheet').classList.remove('on'); S.form = null; }
+/* 1.11 : durée en minutes, affichée « 45 min », « 3 h », « 2 h 30 » ; saisie libre « 3h », « 2h30 », « 2:30 », « 150 » */
+const fmtDuree = m => { m = Math.round(+m); if (!(m > 0)) return ''; if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : ''); };
+function lireDuree(txt) {
+  const s = String(txt || '').toLowerCase().replace(',', '.').replace(/\s+/g, '');
+  if (!s) return '';
+  let m;
+  if ((m = s.match(/^(\d+(?:\.\d+)?)h(?:(\d{1,2})(?:min|mn|m)?)?$/))) return Math.round(+m[1] * 60 + (+m[2] || 0));
+  if ((m = s.match(/^(\d+):(\d{2})$/))) return +m[1] * 60 + +m[2];
+  if ((m = s.match(/^(\d+)(?:min|mn|m)?$/))) return +m[1];
+  return NaN;
+}
 const tete = (t, sub) => `<div class="shead"><span class="grab"></span><h3>${t}${sub ? `<div class="muted" style="font-family:var(--b);font-size:13px;text-transform:none;letter-spacing:0;font-weight:400;margin-top:3px">${sub}</div>` : ''}</h3><button class="ibtn" data-act="close" aria-label="Fermer">${ICON.close}</button></div>`;
 
 /* ---------- fiche tâche ---------- */
@@ -969,37 +993,47 @@ function ouvrirTache(el) {
     <div class="rowline" style="justify-content:space-between;margin-bottom:12px">${stamp(t.etat)}<span class="mono" style="font-weight:600">${ech(t.jours)}</span></div>
     <div class="kv"><div>Intervention</div><div>${esc(t.intervention)}</div><div>Fréquence</div><div>${esc(t.freqTxt || freqTxt(t.freq))}</div>
     <div>Dernier passage</div><div class="mono">${fr(t.dernier)}</div><div>Prochain</div><div class="mono"><b>${fr(t.prochain)}</b></div>
-    <div>Outillage</div><div>${esc(t.outils || '—')}</div></div>
+    <div>Outillage</div><div>${esc(t.outils || '—')}</div>
+    ${t.notes ? `<div>Mes notes</div><div style="white-space:pre-wrap">${esc(t.notes)}</div>` : ''}</div>
     <button class="go" data-act="fait" data-el="${esc(t.element)}">✓ C'est fait</button>
     ${peutAjouter() ? `<button class="go sec2" data-act="tache-edit" data-el="${esc(t.element)}">✏️ Modifier la tâche</button>` : ''}
     <div class="lbl">Derniers passages</div>
-    <div class="list">${H.length ? H.map(h => `<div class="item tap" data-act="passage" data-id="${esc(h.id)}"><span class="mono" style="font-weight:600">${fr(h.date)}</span><span class="grow"></span><span class="mono muted">${h.duree ? esc(h.duree) + ' min' : ''}</span></div>`).join('') : '<div class="empty">Jamais fait</div>'}</div>`);
+    <div class="list">${H.length ? H.map(h => `<div class="item tap" data-act="passage" data-id="${esc(h.id)}"><span class="mono" style="font-weight:600">${fr(h.date)}</span><span class="grow"></span><span class="mono muted">${esc(fmtDuree(h.duree))}</span></div>`).join('') : '<div class="empty">Jamais fait</div>'}</div>`);
 }
 
 /* ---------- saisie d'un passage ---------- */
 function ouvrirFait(el, passage) {
   const t = S.d.entretien.find(x => x.element === el); if (!t) return;
-  S.form = passage ? { mode: 'maj', id: passage.id, el, date: passage.date, duree: passage.duree || '' } : { mode: 'fait', el, date: today(), duree: '' };
+  S.form = passage ? { mode: 'maj', id: passage.id, el, date: passage.date, duree: passage.duree || '', libre: !!passage.duree && ![10, 15, 30, 45, 60, 90, 120, 180].includes(+passage.duree) } : { mode: 'fait', el, date: today(), duree: '' };
   rendreFait();
 }
 function rendreFait() {
   const f = S.form, t = S.d.entretien.find(x => x.element === f.el);
   const jours = [[today(), "Aujourd'hui"], [addDays(today(), -1), 'Hier'], [addDays(today(), -2), 'Avant-hier']];
   const autre = !jours.some(j => j[0] === f.date);
-  const durees = [5, 10, 15, 20, 30, 45, 60, 90];
+  const durees = [10, 15, 30, 45, 60, 90, 120, 180];   // 1.11 : jusqu'à 3 h, et une durée libre au-delà
   ouvrir(tete(f.mode === 'maj' ? 'Modifier le passage' : 'Noter le passage', `<b>${esc(t.element)}</b> · ${esc(t.intervention)}`) + `
     <div class="lbl">Quand ?</div>
     <div class="chips wrap">${jours.map(([d, l]) => `<button class="chip ${f.date === d ? 'on' : ''}" data-act="f-date" data-d="${esc(d)}">${l}</button>`).join('')}
       <label class="chip ${autre ? 'on' : ''}" style="position:relative">📅 ${autre ? fr(f.date) : 'Autre date'}<input type="date" id="fdate" max="${today()}" value="${esc(f.date)}" style="position:absolute;inset:0;opacity:0"></label></div>
     <div class="lbl">Durée <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div>
-    <div class="chips wrap"><button class="chip ${!f.duree ? 'on' : ''}" data-act="f-duree" data-v="">—</button>${durees.map(d => `<button class="chip ${+f.duree === d ? 'on' : ''}" data-act="f-duree" data-v="${d}">${d} min</button>`).join('')}</div>
+    <div class="chips wrap"><button class="chip ${!f.duree ? 'on' : ''}" data-act="f-duree" data-v="">—</button>${durees.map(d => `<button class="chip ${+f.duree === d && !f.libre ? 'on' : ''}" data-act="f-duree" data-v="${d}">${fmtDuree(d)}</button>`).join('')}</div>
+    <input class="field" id="fduree" inputmode="text" placeholder="Autre durée : ex. 3h, 2h30 ou 200" value="${esc(f.libre ? (f.dureeTxt != null ? f.dureeTxt : fmtDuree(f.duree)) : '')}" maxlength="12" style="margin-top:6px">
+    <div class="err" id="f-err"></div>
     ${f.mode === 'fait' && t.freq ? `<div class="note">Prochain passage calculé : <b class="mono">${fr(plusFreq(f.date, t.freq))}</b> (${esc(t.freqTxt || freqTxt(t.freq))})</div>` : ''}
     <button class="go" data-act="f-ok">${f.mode === 'maj' ? 'Enregistrer' : '✓ Enregistrer le passage'}</button>
     ${f.mode === 'maj' ? `<button class="go danger ${f.arm ? 'armed' : ''}" data-act="f-del">${f.arm ? 'Confirmer la suppression' : 'Supprimer ce passage'}</button>` : ''}`);
   const di = $('#fdate'); if (di) di.addEventListener('change', () => { if (di.value) { f.date = di.value > today() ? today() : di.value; rendreFait(); } });
+  const du = $('#fduree'); if (du) du.addEventListener('input', () => { f.dureeTxt = du.value; f.libre = !!du.value.trim(); document.querySelectorAll('[data-act="f-duree"]').forEach(c => c.classList.toggle('on', !f.libre && (c.dataset.v === '' ? !f.duree : +c.dataset.v === +f.duree))); });
 }
 function validerFait() {
   const f = S.form, t = S.d.entretien.find(x => x.element === f.el);
+  if (f.libre) {   // 1.11 : durée libre
+    const m = lireDuree(f.dureeTxt != null ? f.dureeTxt : fmtDuree(f.duree));
+    if (m === '') f.duree = '';
+    else if (!(m >= 1 && m <= 1440)) { const e = $('#f-err'); if (e) e.textContent = 'Durée non comprise : écris par exemple 3h, 2h30 ou 200 (minutes), 24 h au plus'; return; }
+    else f.duree = m;
+  }
   fermer();
   if (f.mode === 'maj') {
     const h = S.d.historique.find(x => x.id === f.id); if (!h) return;
@@ -1178,6 +1212,7 @@ function ouvrirLudo() {
   ouvrir(tete('🎲 Ludothèque', `${J.filter(j => j.assure).length} assurés · <b>${e0(valeurLudo())}</b> en valeur à neuf`) + `
     <div class="search">${ICON.search}<input id="lq" type="search" placeholder="Chercher un jeu, un éditeur…" value="${esc(S.lq)}"></div>
     <div class="chips">${F.filter(f => f[2] || !f[0]).map(([k, l, n]) => `<button class="chip ${S.lf === k ? 'on' : ''}" data-act="lfiltre" data-f="${k}">${l}<small>${n}</small></button>`).join('')}</div>
+    ${sv2('jeuxAjout') ? '<button class="go" data-act="jeu-new" style="margin-bottom:8px">＋ Ajouter un jeu</button>' : ''}
     <div class="list" id="llist">${listeJeux()}</div>
     ${EST_T3 ? '<button class="go sec2" data-act="export-ludo">📄 Exporter la ludothèque (PDF / Word)</button>' : ''}
     <div class="note">Liste tenue à jour depuis MyLudo : réexporte ta ludothèque et dépose le fichier dans le Drive (MyLudo (exports)).</div>`);
@@ -1187,7 +1222,7 @@ function listeJeux() {
   const L = (S.d.jeux || []).filter(j => (!q || norm([j.titre, j.editeur, j.type].join(' ')).includes(q))
     && (!f || (f === 'Jeu' ? j.type !== 'Extension' && j.type !== 'Accessoire' : f === 'prix' ? !j.valeur : f === 'non' ? !j.assure : j.type === f)));
   if (!L.length) return '<div class="empty">Aucun jeu ne correspond</div>';
-  return L.map(j => `<div class="item tap ${j.pending ? 'pending' : ''}" data-act="jeu" data-row="${esc(j.row)}" ${j.assure ? '' : 'style="opacity:.5"'}>
+  return L.map(j => `<div class="item ${j.row ? 'tap' : ''} ${j.pending ? 'pending' : ''}" ${j.row ? `data-act="jeu" data-row="${esc(j.row)}"` : ''} ${j.assure ? '' : 'style="opacity:.5"'}>
     <div class="grow"><div class="ttl">${esc(j.titre)}</div><div class="desc">${esc(j.editeur || '')}</div>
     <div class="meta"><span class="badge">${esc(j.type)}</span>${j.sleeve ? '<span class="badge">sleevé</span>' : ''}${j.insert ? '<span class="badge">insert</span>' : ''}${j.proprio ? `<span class="badge warn">à ${esc(j.proprio)}</span>` : ''}${!j.assure ? '<span class="badge warn">non assuré</span>' : ''}</div></div>
     <div class="when"><b>${j.valeur ? e2(j.valeur) : '<span class="badge warn">prix ?</span>'}</b>${j.date ? frCourt(j.date) + '/' + j.date.slice(2, 4) : ''}</div></div>`).join('');
@@ -1419,8 +1454,12 @@ function ouvrirExport(ludo) {
   S.form = { mode: 'export', pieces: new Set(S.iPiece ? [S.iPiece] : []), annexes: true, maif: S.d.inventaire.some(b => b.maif), ludo: !!ludo && (S.d.jeux || []).length > 0, st: S.expSt || null, dernier: S.expDernier || null, charge: !S.expSt };
   ouvrir(''); rendreExport(); suivreExport();
 }
+const SINISTRES = ['Dégât des eaux', 'Vol', 'Incendie', 'Bris', 'Autre'];
+function lireSin() { const s = S.form && S.form.sin; if (!s) return; const d = $('#s-date'), t = $('#s-desc'); if (d) s.date = d.value || s.date; if (t) s.desc = t.value; }
 function rendreExport() {
   const f = S.form; if (!f || f.mode !== 'export') return;
+  if (f.sin) lireSin();
+  const sc = $('#sheet').scrollTop;
   const I = S.d.inventaire, L = S.d.listes.pieces.filter(p => I.some(b => b.piece === p));
   I.forEach(b => { if (L.indexOf(b.piece) < 0) L.push(b.piece); });
   const nMaif = I.filter(b => b.maif).length;
@@ -1429,16 +1468,27 @@ function rendreExport() {
   const st = f.st, enCours = st && (st.etat === 'attente' || st.etat === 'en cours');
   const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "à l'instant" : m < 60 ? 'il y a ' + m + ' min' : new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); };
   const J = (S.d.jeux || []).filter(j => j.assure), lot = I.find(estLotJeux);
-  let h = tete('Dossier pour l\'assurance', f.ludo ? 'Ludothèque : vue d\'ensemble, récap par type et liste des jeux avec leur valeur à neuf' : 'Couverture, récap par pièce, une fiche par bien avec ses photos, puis les factures en annexe');
-  if (!enCours && (S.d.jeux || []).length) h += `<div class="lbl">Contenu</div><div class="chips wrap"><button class="chip ${!f.ludo ? 'on' : ''}" data-act="x-ludo" data-v="0">📄 Inventaire</button><button class="chip ${f.ludo ? 'on' : ''}" data-act="x-ludo" data-v="1">🎲 Ludothèque<small>${J.length}</small></button></div>`;
-  if (!enCours && f.ludo) {
+  let h = tete('Dossier pour l\'assurance', f.sin ? 'Dossier sinistre : seulement les biens touchés, avec leurs photos et factures' : f.ludo ? 'Ludothèque : vue d\'ensemble, récap par type et liste des jeux avec leur valeur à neuf' : 'Couverture, récap par pièce, une fiche par bien avec ses photos, puis les factures en annexe');
+  const aJeux = (S.d.jeux || []).length, aSin = sv2('sinistre');
+  if (!enCours && (aJeux || aSin)) h += `<div class="lbl">Contenu</div><div class="chips wrap"><button class="chip ${!f.ludo && !f.sin ? 'on' : ''}" data-act="x-ludo" data-v="0">📄 Inventaire</button>${aJeux ? `<button class="chip ${f.ludo ? 'on' : ''}" data-act="x-ludo" data-v="1">🎲 Ludothèque<small>${J.length}</small></button>` : ''}${aSin ? `<button class="chip ${f.sin ? 'on' : ''}" data-act="x-sin">🚨 Sinistre</button>` : ''}</div>`;
+  if (!enCours && f.sin) {
+    const s = f.sin, P = [...new Set(I.filter(b => b.row).map(b => b.piece))];
+    h += `<div class="lbl">Que s'est-il passé ?</div><div class="chips wrap">${SINISTRES.map(t => `<button class="chip ${s.type === t ? 'on' : ''}" data-act="s-type" data-v="${esc(t)}">${t}</button>`).join('')}</div>
+    <div class="lbl">Date du sinistre</div><input class="field mono" id="s-date" type="date" max="${today()}" value="${esc(s.date)}">
+    <div class="lbl">Circonstances <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><textarea class="field" id="s-desc" maxlength="1500" placeholder="Ex. fuite du voisin du dessus découverte le matin, plafond de la cuisine et meuble bas abîmés">${esc(s.desc)}</textarea>
+    <div class="lbl">Biens touchés · ${s.biens.size} choisi${s.biens.size > 1 ? 's' : ''}</div>
+    ${P.map(p => `<div class="lbl" style="margin-top:8px;opacity:.7">${esc(p)}</div><div class="list">${I.filter(b => b.row && b.piece === p).map(b => `<div class="item tap" data-act="s-bien" data-id="${esc(b.id)}" ${s.biens.has(b.id) ? '' : 'style="opacity:.6"'}><span style="font-size:18px">${s.biens.has(b.id) ? '☑️' : '⬜'}</span><div class="grow"><div class="ttl">${esc(b.objet)}</div><div class="desc">${b.prix ? e0(b.prix) : 'prix ?'}${b.facture ? ' · facture' : ''}${b.photo ? ' · photo' : ''}</div></div></div>`).join('')}</div>`).join('')}
+    <div class="lbl">Factures</div><div class="chips wrap"><button class="chip ${f.annexes ? 'on' : ''}" data-act="x-ann" data-v="1">Jointes en annexe</button><button class="chip ${!f.annexes ? 'on' : ''}" data-act="x-ann" data-v="0">Fiches seules</button></div>
+    <button class="go" data-act="x-go" ${s.biens.size && !f.envoi ? '' : 'disabled'}>${f.envoi ? 'Lancement…' : '🚨 Générer le dossier sinistre'}</button>
+    <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px 0">Couverture « Dossier sinistre » (nature, date, circonstances), puis une fiche par bien touché avec photos et factures. À envoyer à ton assureur avec ta déclaration.</p>`;
+  } else if (!enCours && f.ludo) {
     h += `<div class="kv" style="margin-top:10px"><div>Jeux et extensions</div><div><b>${J.length}</b> · ${e0(valeurLudo())}</div>
     <div>Sans prix</div><div>${J.filter(j => !j.valeur).length}</div><div>Vue d'ensemble</div><div>${lot && lot.photo ? '📷 photos de la ligne « Jeux de société »' : 'pas encore de photo des étagères'}</div></div>
     <button class="go" data-act="x-go" ${lot && !f.envoi ? '' : 'disabled'}>${f.envoi ? 'Lancement…' : '🎲 Générer la ludothèque'}</button>
     <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px 0">Couverture avec les chiffres clés, photos des étagères si tu en as ajouté sur la ligne « Jeux de société », puis la liste complète. PDF et Word, un mail arrive avec les liens.</p>`;
   } else if (!enCours) {
-    h += `<div class="lbl">Biens</div><div class="chips wrap"><button class="chip ${f.maif ? 'on' : ''}" data-act="x-sel" data-v="1" ${nMaif ? '' : 'disabled style="opacity:.45"'}>🛡 Sélection MAIF<small>${nMaif}</small></button><button class="chip ${!f.maif ? 'on' : ''}" data-act="x-sel" data-v="0">Tout l'inventaire<small>${I.length}</small></button></div>
-    ${nMaif ? '' : '<p class="muted" style="font-size:12.5px;font-style:italic;margin:2px 2px 0">Aucun bien coché : ouvre une fiche et « Ajouter au dossier MAIF ».</p>'}
+    h += `<div class="lbl">Biens</div><div class="chips wrap"><button class="chip ${f.maif ? 'on' : ''}" data-act="x-sel" data-v="1" ${nMaif ? '' : 'disabled style="opacity:.45"'}>🛡 Sélection assurance<small>${nMaif}</small></button><button class="chip ${!f.maif ? 'on' : ''}" data-act="x-sel" data-v="0">Tout l'inventaire<small>${I.length}</small></button></div>
+    ${nMaif ? '' : '<p class="muted" style="font-size:12.5px;font-style:italic;margin:2px 2px 0">Aucun bien coché : ouvre une fiche et « Ajouter au dossier d\'assurance ».</p>'}
     <div class="lbl">Pièces</div><div class="chips wrap"><button class="chip ${!f.pieces.size ? 'on' : ''}" data-act="x-piece" data-p="">Toutes</button>${L.map(p => `<button class="chip ${f.pieces.has(p) ? 'on' : ''}" data-act="x-piece" data-p="${esc(p)}">${esc(p)}<small>${I.filter(b => b.piece === p).length}</small></button>`).join('')}</div>
     <div class="lbl">Factures</div><div class="chips wrap"><button class="chip ${f.annexes ? 'on' : ''}" data-act="x-ann" data-v="1">Jointes en annexe</button><button class="chip ${!f.annexes ? 'on' : ''}" data-act="x-ann" data-v="0">Fiches seules</button></div>
     <div class="kv" style="margin-top:10px"><div>Biens</div><div><b>${sel.length}</b> · ${e0(sel.filter(b => b.categorie !== 'Travaux').reduce((s, b) => s + (Number(b.prix) || 0), 0))}</div>
@@ -1450,14 +1500,14 @@ function rendreExport() {
   if (enCours) h += `<div class="prog"><div class="lab">Export en cours${st.pieces && st.pieces.length ? ' · ' + esc(st.pieces.join(', ')) : ''}</div><div class="et">${esc(st.etape || '…')}</div>
     <div class="gauge run"><i style="width:${Math.max(4, +st.pct || 0)}%"></i></div><div class="sub">${+st.pct || 0} % · tu peux fermer l'appli, le mail suivra</div>
     <button class="stop ${f.stop ? 'conf' : ''}" data-act="x-stop" ${f.arret ? 'disabled' : ''}>${f.arret ? 'Annulation…' : f.stop ? 'Touche encore pour confirmer' : '✕ Annuler l\'export'}</button></div>`;
-  if (st && st.etat === 'termine') h += `<div class="okbox"><h4>✓ ${st.ludo ? 'Ludothèque prête' : 'Dossier prêt'}</h4><div style="font-size:13.5px">${st.ludo ? esc(st.nbJeux) + ' jeux · ' + e0(st.valeurJeux) + ' · ' + ago(st.fin) + '</div>' : `${esc(st.nbBiens)} biens · ${esc(st.nbAnnexes)}${st.nbAnnexesPrevues ? '/' + esc(st.nbAnnexesPrevues) : ''} factures en annexe${st.pagesAnnexes ? ' (' + esc(st.pagesAnnexes) + ' p.)' : ''} · ${ago(st.fin)}</div>`}
+  if (st && st.etat === 'termine') h += `<div class="okbox"><h4>✓ ${st.ludo ? 'Ludothèque prête' : st.sinistre ? 'Dossier sinistre prêt' : 'Dossier prêt'}</h4><div style="font-size:13.5px">${st.ludo ? esc(st.nbJeux) + ' jeux · ' + e0(st.valeurJeux) + ' · ' + ago(st.fin) + '</div>' : `${esc(st.nbBiens)} biens · ${esc(st.nbAnnexes)}${st.nbAnnexesPrevues ? '/' + esc(st.nbAnnexesPrevues) : ''} factures en annexe${st.pagesAnnexes ? ' (' + esc(st.pagesAnnexes) + ' p.)' : ''} · ${ago(st.fin)}</div>`}
     ${(st.avertissements || []).length ? `<ul class="warnlist">${st.avertissements.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</div>
     <a class="go" href="${hrefSur(st.pdf)}" target="_blank" rel="noopener">Ouvrir le PDF</a>
     <div class="btnrow">${st.docx ? `<a class="go sec2" href="${hrefSur(st.docx)}" target="_blank" rel="noopener">Version Word</a>` : ''}<a class="go sec2" href="${hrefSur(st.dossier)}" target="_blank" rel="noopener">Dossier Drive</a></div>`;
   else if (st && st.etat === 'annule') h += `<div class="note">Export annulé${st.fin ? ' ' + ago(st.fin) : ''}. Tu peux en relancer un.</div>`;
   else if (st && st.etat === 'erreur') h += `<div class="errbox"><b>L'export a échoué</b><br>${esc(st.message || '')}</div>`;
-  if (f.dernier && !(st && st.etat === 'termine')) h += `<div class="lbl">Dernier dossier</div><div class="list"><a class="item tap" href="${hrefSur(f.dernier.pdf)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="grow"><div class="ttl">${esc(f.dernier.ludo ? 'Ludothèque' : (f.dernier.pieces || []).length ? f.dernier.pieces.join(', ') : 'Inventaire complet')}</div><div class="desc">${f.dernier.ludo ? esc(f.dernier.nbJeux) + ' jeux · ' + e0(f.dernier.valeurJeux) : esc(f.dernier.nbBiens) + ' biens · ' + esc(f.dernier.nbAnnexes) + ' factures'} · ${ago(f.dernier.fin)}</div></div><span class="badge">PDF ›</span></a></div>`;
-  $('#sheetIn').innerHTML = h;
+  if (f.dernier && !(st && st.etat === 'termine')) h += `<div class="lbl">Dernier dossier</div><div class="list"><a class="item tap" href="${hrefSur(f.dernier.pdf)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="grow"><div class="ttl">${esc(f.dernier.ludo ? 'Ludothèque' : f.dernier.sinistre ? 'Dossier sinistre' : (f.dernier.pieces || []).length ? f.dernier.pieces.join(', ') : 'Inventaire complet')}</div><div class="desc">${f.dernier.ludo ? esc(f.dernier.nbJeux) + ' jeux · ' + e0(f.dernier.valeurJeux) : esc(f.dernier.nbBiens) + ' biens · ' + esc(f.dernier.nbAnnexes) + ' factures'} · ${ago(f.dernier.fin)}</div></div><span class="badge">PDF ›</span></a></div>`;
+  $('#sheetIn').innerHTML = h; $('#sheet').scrollTop = sc;
 }
 // 1.8.4 : l'appli lance elle-même la passe d'export suivante (sans attendre le déclencheur Google, 1 à 2 min) ; on n'attend pas la réponse
 function lancerPasse() {
@@ -1482,7 +1532,9 @@ async function suivreExport() {
 async function lancerExport() {
   const f = S.form; f.envoi = true; rendreExport();
   try {
-    const r = await api('export', f.ludo ? { ludo: true } : { pieces: [...f.pieces], annexes: f.annexes, maif: f.maif });
+    if (f.sin) lireSin();
+    const corps = f.ludo ? { ludo: true } : f.sin ? { annexes: f.annexes, sinistre: { type: f.sin.type, date: f.sin.date, description: f.sin.desc.slice(0, 1500), biens: S.d.inventaire.filter(b => f.sin.biens.has(b.id) && b.row).map(b => ({ row: b.row, objet: b.srvObjet || b.objet })) } } : { pieces: [...f.pieces], annexes: f.annexes, maif: f.maif };
+    const r = await api('export', corps);
     f.envoi = false;
     if (!r.ok && r.error !== 'EN_COURS') { toast(r.error === 'ACTION' ? 'Mets à jour le script (Export.gs)' : 'Échec : ' + r.message); rendreExport(); return; }
     S.expSt = f.st = r.statut; rendreExport(); S.expPasse = 0; lancerPasse(); suivreExport();
@@ -1711,7 +1763,7 @@ function carteMotivation() {
   const filtreOk = !E.some(t => /aquarium/i.test(t.zone + ' ' + t.element) && t.etat === 'EN RETARD');
   const vac = enVacances(today()), mnom = MOIS[new Date().getMonth()];
   const pm = bm.total ? Math.round(100 * bm.faites / bm.total) : 100;
-  return `<button class="motiv" data-act="trophees">${LS.get('aquarium', true) ? aquariumHtml(T, ajour, filtreOk) : ''}
+  return `<button class="motiv" data-act="trophees">${LS.get('aquarium', false) ? aquariumHtml(T, ajour, filtreOk) : ''}
     <div class="mrow"><div><div class="l">${vac ? '🏖 Vacances' : 'Série'}</div><div class="v">${vac ? 'en pause' : '🔥 ' + sr.cur + ' sem.'}</div></div>
     <div><div class="l">${mnom}</div><div class="v">${bm.faites}/${bm.total} <span style="font-size:12px;font-weight:400">tâches</span></div><div class="gauge"><i style="width:${pm}%"></i></div></div>
     <div><div class="l">Trophées</div><div class="v">🏆 ${T.filter(t => t.ok).length}/${T.length}</div></div></div></button>`;
@@ -2039,18 +2091,22 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
   const bloc = (titre, lignes) => `<div class="lbl">${titre}</div><div class="kv">${lignes.filter(Boolean).map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join('')}</div>`;
   let h = bloc('L\'entretien', [
     ['🔧 Les tâches', 'Chaque tâche a une fréquence (tous les 3 mois, tous les ans…). Le carnet calcule la prochaine date à partir du dernier passage.'],
-    ['✓ C\'est fait', 'Touche FAIT à côté d\'une tâche (ou ouvre-la, puis « ✓ C\'est fait ») : choisis le jour (aujourd\'hui, hier…) et, si tu veux, la durée. La prochaine date se recalcule aussitôt.'],
+    ['✓ C\'est fait', 'Touche FAIT à côté d\'une tâche (ou ouvre-la, puis « ✓ C\'est fait ») : choisis le jour (aujourd\'hui, hier…) et, si tu veux, la durée (ou tape-la : « 3h », « 2h30 », « 200 » minutes). La prochaine date se recalcule aussitôt.'],
     ['🚦 Les états', '<b>En retard</b> dès le lendemain de la date prévue · <b>Sous 30 jours</b> : à caler dans l\'agenda · <b>RAS</b> : rien à signaler · <b>Jamais faites</b> : à planifier une 1re fois.'],
     ['✉️ Le mail', 'Le matin où une tâche arrive à échéance, un mail part, <b>une seule fois</b> : jamais de relance. La tâche reste en retard dans l\'appli jusqu\'à « C\'est fait ».'],
     ['📒 Historique', 'Tous les passages notés. Touche un passage pour corriger sa date ou sa durée, ou le supprimer (il faut toucher deux fois).'],
-    peutAjouter() && ['＋ Nouvelle tâche', 'En bas de l\'onglet Entretien : « Ajouter une tâche » (zone, élément, ce qu\'il faut faire, fréquence en mois). Elle arrive en « Jamais faite » ; note son premier passage avec FAIT. Pour la corriger : touche-la, « Modifier la tâche » (même son nom ; elle se supprime tant qu\'aucun passage n\'est noté).'],
+    peutAjouter() && ['＋ Nouvelle tâche', 'En bas de l\'onglet Entretien : « Ajouter une tâche » (zone, élément, ce qu\'il faut faire, fréquence en mois). Elle arrive en « Jamais faite » ; note son premier passage avec FAIT. Pour la corriger : touche-la, « Modifier la tâche » (même son nom, et « Mes notes » pour tes astuces ou références ; elle se supprime tant qu\'aucun passage n\'est noté).'],
+    (sv2('zones') || peutAjouter()) && ['🏷 Personnaliser', 'Réglages › « Personnaliser le carnet » : renommer une zone' + (peutAjouter() ? ', retirer d\'un coup les tâches de départ qui ne te concernent pas' : '') + (sv2('plafondModifiable') && mod('inventaire') ? ', changer le plafond de l\'assurance' : '') + '.'],
     mod('consommables') && ['🧴 Consommables', 'Dans l\'onglet Entretien : les produits d\'entretien et ce qu\'il reste à racheter.']
   ]);
   if (inv) h += bloc('L\'inventaire', [
     ['🛋️ Les biens', 'Chaque objet de l\'appartement avec sa pièce, son prix, sa facture et ses photos. Cherche par objet, marque ou magasin. Une pièce ou une catégorie manque ? « ＋ Autre pièce » ou « ＋ Nouvelle catégorie » dans la fiche.' + (facOk() ? ' « 📄 Ajouter la facture » : photo du ticket ou PDF (4 Mo au plus), rangée dans le Drive et liée à la fiche, même sans réseau (elle part dès que possible). Le carnet lit le prix, la date et le magasin et te les propose : rien ne change sans ton « Enregistrer ».' : '')],
     ['🛡 Garanties', 'Une alerte apparaît quand une garantie finit dans moins de 30 jours, et un mail part une seule fois : teste l\'appareil à fond avant la fin.'],
     (EST_T3 || (S.d && S.d.plafond)) && ['📊 Plafond ' + AS_DE, 'La jauge compare la valeur du mobilier (hors travaux) au plafond assuré. À 95 %, un mail te prévient d\'en demander le relèvement.'],
-    EST_T3 && ['📄 Dossier assurance', 'Coche les biens importants (« Ajouter au dossier MAIF »), puis « Dossier pour l\'assurance » : un PDF et un Word avec fiches, photos et factures. Il se fabrique en arrière-plan, un mail arrive avec les liens.']
+    EST_T3 && ['📄 Dossier assurance', 'Coche les biens importants (« Ajouter au dossier d\'assurance »), puis « Dossier pour l\'assurance » : un PDF et un Word avec fiches, photos et factures. Il se fabrique en arrière-plan, un mail arrive avec les liens. Dans le PDF, « Annexe 3 » renvoie à la facture : ouvre-le dans Chrome ou Firefox (la visionneuse de l\'appli Drive ignore ces liens).'],
+    sv2('sinistre') && ['🚨 Sinistre', 'Dans « Dossier pour l\'assurance », choisis « 🚨 Sinistre » : nature, date, circonstances et biens touchés. Le dossier ne contient que ces biens, avec photos et factures, prêt à joindre à ta déclaration.'],
+    sv2('facturesMail') && ['📬 Factures par mail', 'Chaque matin, le carnet repère dans Gmail les factures en PDF des 45 derniers jours et les met de côté. Dans l\'Inventaire, « 📬 Factures reçues par mail » : range chacune sur son bien en deux touches. Pour en forcer une, donne-lui le libellé Gmail « facture-carnet ».'],
+    sv2('jeuxAjout') && mod('jeux') && ['🎲 Ludothèque', 'Inventaire › Ludothèque › « ＋ Ajouter un jeu » : titre, type, valeur. Il compte aussitôt dans la valeur assurée.']
   ]);
   if (mod('contacts')) h += bloc('Les contacts', [['📇 Contacts', (mod('inventaire') ? 'Sur l\'accueil' : 'Dans l\'onglet Contacts') + ' : plombier, SAV, syndic… Les boutons appellent ou écrivent directement. Toucher un contact permet de le modifier ; le supprimer demande deux appuis.']]);
   h += bloc('Sans réseau', [
@@ -2089,8 +2145,9 @@ function ouvrirReglages() {
       <div>Version</div><div class="mono">app ${VERSION} · api ${esc(sv.version || '?')}</div>
     </div>
     ${FIGE || ESSAI ? '' : `<div class="list" style="margin:8px 0"><div class="item tap" data-act="sante"><span>🩺</span><div class="grow"><div class="ttl">Santé du carnet</div><div class="desc">Versions, dernier contact avec le script, saisies en attente, hors connexion</div></div><span class="voyant v-${sante().niveau}"></span></div></div>`}
+    ${reglagesCarnet()}
     <button class="go" data-act="trophees">🏆 Trophées, thèmes et vacances</button>
-    <div class="list" style="margin:8px 0"><div class="item tap" data-act="aquarium-bascule"><span>🐟</span><div class="grow"><div class="ttl">Aquarium sur l'accueil</div><div class="desc">${LS.get('aquarium', true) ? 'Affiché : un poisson par trophée. Touche pour le masquer.' : 'Masqué. Touche pour le réafficher.'}</div></div><span class="badge">${LS.get('aquarium', true) ? 'Affiché' : 'Masqué'}</span></div></div>
+    <div class="list" style="margin:8px 0"><div class="item tap" data-act="aquarium-bascule"><span>🐟</span><div class="grow"><div class="ttl">Aquarium sur l'accueil</div><div class="desc">${LS.get('aquarium', false) ? 'Affiché : un poisson par trophée. Touche pour le masquer.' : 'Masqué. Touche pour le réafficher.'}</div></div><span class="badge">${LS.get('aquarium', false) ? 'Affiché' : 'Masqué'}</span></div></div>
     <button class="go sec2" data-act="aide-r">❓ Comment ça marche</button>
     ${ESSAI ? '' : '<button class="go sec2" data-act="mailtest">Envoyer un mail de test</button>'}
     <div class="btnrow"><button class="go sec2" data-act="refresh">↻ Actualiser</button>${sheetUrl() ? `<a class="go sec2" href="${esc(sheetUrl())}" target="_blank" rel="noopener">Ouvrir le Sheet</a>` : ''}</div>
@@ -2102,6 +2159,170 @@ function ouvrirReglages() {
       <div class="item tap" data-act="autre-carnet"><span>🔗</span><div class="grow"><div class="ttl">J'ai reçu un lien de carnet</div><div class="desc">Ouvrir le carnet de quelqu'un d'autre (avec sa clé)</div></div></div>
     </div>
     ${ESSAI ? '<button class="go danger" data-act="essai-quitter">Quitter le carnet d\'essai</button>' : '<button class="go danger" data-act="logout">Changer de clé d\'accès</button>'}`);
+}
+
+/* ================= 1.11 : personnaliser le carnet (plafond, zones, tâches de départ) ================= */
+function reglagesCarnet() {
+  if (!S.d) return '';
+  const L = [];
+  if (sv2('plafondModifiable') && mod('inventaire')) L.push(`<div class="item tap" data-act="plafond"><span>🛡</span><div class="grow"><div class="ttl">Plafond de l'assurance</div><div class="desc">${+S.d.plafond ? e0(+S.d.plafond) + ' · alerte à 95 %' : 'Pas de plafond : aucune alerte'}</div></div></div>`);
+  if (sv2('zones') && zonesCarnet().length) L.push(`<div class="item tap" data-act="zones"><span>🏷</span><div class="grow"><div class="ttl">Mes zones</div><div class="desc">${zonesCarnet().length} zones · renommer (ex. « Séjour » → « Salon »)</div></div></div>`);
+  if (peutAjouter() && tachesDepart().length) L.push(`<div class="item tap" data-act="tri"><span>🧹</span><div class="grow"><div class="ttl">Trier les tâches de départ</div><div class="desc">${tachesDepart().length} jamais faites : garder ou retirer</div></div></div>`);
+  return L.length ? `<div class="lbl">Personnaliser le carnet</div><div class="list" style="margin-bottom:8px">${L.join('')}</div>` : '';
+}
+const zonesCarnet = () => [...new Set(S.d.entretien.map(t => t.zone).filter(Boolean))];
+const tachesDepart = () => S.d.entretien.filter(t => t.row && !t.pending && !t.dernier && !S.d.historique.some(h => h.element === t.element));
+function ouvrirPlafond() {
+  S.form = { mode: 'plafond' };
+  ouvrir(tete('Plafond de l\'assurance', 'Le capital mobilier de ton contrat d\'habitation') + `
+    <div class="lbl">Montant en €</div><input class="field mono" id="pf-v" inputmode="numeric" value="${+S.d.plafond || ''}" placeholder="Ex. 28000" maxlength="9">
+    <div class="err" id="pf-err"></div>
+    <p class="muted" style="font-size:12.5px;font-style:italic;margin:6px 2px 10px">Un seul mail d'alerte quand tes biens dépassent 95 % de ce montant. Laisse vide (ou 0) pour ne suivre aucun plafond.</p>
+    <button class="go" data-act="pf-ok">Enregistrer</button>`);
+}
+function enregistrerPlafond() {
+  const t = ($('#pf-v').value || '').replace(/[\s €.]/g, '').replace(',', '.'), v = t === '' ? 0 : Math.round(+t);
+  if (!(v >= 0 && v <= 10000000)) { $('#pf-err').textContent = 'Un montant entre 0 et 10 000 000 €'; return; }
+  S.d.plafond = v;
+  enfiler({ op: 'call', action: 'plafond-save', payload: { plafond: v } });
+  sauver(); ouvrirReglages(); rendre(true); toast(v ? '🛡 Plafond : ' + e0(v) : 'Plafond retiré');
+}
+function ouvrirZones(edit) {
+  S.form = { mode: 'zones', edit: edit || null };
+  const Z = zonesCarnet();
+  ouvrir(tete('Mes zones', 'Touche une zone pour la renommer') + `<div class="list">${Z.map(z => edit === z
+    ? `<div class="item"><div class="grow"><input class="field" id="z-nom" value="${esc(z)}" maxlength="40"><div class="err" id="z-err"></div><div class="btnrow" style="margin-top:6px"><button class="go" data-act="z-ok">Renommer</button><button class="go sec2" data-act="zones">Annuler</button></div></div></div>`
+    : `<div class="item tap" data-act="zone-edit" data-z="${esc(z)}"><div class="grow"><div class="ttl">${esc(z)}</div><div class="desc">${S.d.entretien.filter(t => t.zone === z).length} tâches</div></div><span class="badge">✏️</span></div>`).join('')}</div>
+    <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px">Le nouveau nom s'applique à toutes les tâches de la zone, dans l'appli et dans le Google Sheet. Pour une nouvelle zone : « ＋ Ajouter une tâche ».</p>`);
+  const i = $('#z-nom'); if (i) { i.focus(); i.select(); }
+}
+function renommerZone() {
+  const ancien = S.form.edit, nouveau = ($('#z-nom').value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!nouveau) { $('#z-err').textContent = 'Donne un nom'; return; }
+  if (nouveau === ancien) return ouvrirZones();
+  if (zonesCarnet().some(z => z !== ancien && norm(z) === norm(nouveau))) { $('#z-err').textContent = 'Une autre zone porte déjà ce nom'; return; }
+  const T = S.d.entretien.filter(t => t.zone === ancien), dansFichier = T.some(t => t.row);
+  T.forEach(t => t.zone = nouveau);
+  S.d.historique.forEach(h => { if (h.zone === ancien) h.zone = nouveau; });
+  // les tâches pas encore parties partent directement avec le nouveau nom
+  S.queue.forEach((o, i) => { if (!(i === 0 && S.busy) && !o.tente && o.payload && o.payload.tache && o.payload.tache.zone === ancien) o.payload.tache.zone = nouveau; });
+  if (dansFichier) enfiler({ op: 'call', action: 'zone-renommer', payload: { ancien, nouveau } });
+  sauver(); ouvrirZones(); rendre(true); toast('Zone renommée : ' + nouveau);
+}
+function ouvrirTri() {
+  const D = tachesDepart();
+  S.form = S.form && S.form.mode === 'tri' ? S.form : { mode: 'tri', retirer: new Set() };
+  const f = S.form, Z = [...new Set(D.map(t => t.zone))];
+  ouvrir(tete('Trier les tâches de départ', 'Les tâches jamais faites. Décoche celles qui ne te concernent pas.') + Z.map(z => `<div class="lbl">${esc(z)}</div><div class="list">${D.filter(t => t.zone === z).map(t => `<div class="item tap" data-act="tri-t" data-id="${esc(t.id)}" ${f.retirer.has(t.id) ? 'style="opacity:.45"' : ''}><span style="font-size:20px">${f.retirer.has(t.id) ? '⬜' : '✅'}</span><div class="grow"><div class="ttl">${esc(t.element)}</div><div class="desc">${esc(t.intervention || '')} · ${esc(t.freqTxt || '')}</div></div></div>`).join('')}</div>`).join('') + `
+    <button class="go ${f.retirer.size ? 'danger' : ''}" data-act="tri-ok" ${f.retirer.size ? '' : 'disabled'}>${f.retirer.size ? (f.arm ? 'Touche encore : retirer ' : 'Retirer les ') + f.retirer.size + ' tâche' + (f.retirer.size > 1 ? 's' : '') + ' décochée' + (f.retirer.size > 1 ? 's' : '') : 'Tout est gardé'}</button>
+    <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px">Les tâches retirées disparaissent aussi du Google Sheet. Tu pourras toujours en ajouter avec « ＋ Ajouter une tâche ».</p>`);
+}
+function validerTri() {
+  const f = S.form; if (!f.retirer.size) return;
+  if (!f.arm) { const sc = $('#sheet').scrollTop; f.arm = true; f.armAt = Date.now(); ouvrirTri(); $('#sheet').scrollTop = sc; return; }
+  if (Date.now() - (f.armAt || 0) < 600) return;
+  let n = 0;
+  S.d.entretien.filter(t => f.retirer.has(t.id) && t.row).forEach(t => { enfiler({ op: 'call', action: 'tache-del', id: t.id, payload: { row: t.row, attendu: { element: t.srvEl || t.element } } }); n++; });
+  S.d.entretien = S.d.entretien.filter(t => !(f.retirer.has(t.id) && t.row));
+  sauver(); fermer(); rendre(true); toast(n + ' tâche' + (n > 1 ? 's' : '') + ' retirée' + (n > 1 ? 's' : ''));
+}
+
+/* ================= 1.11 : ajouter un jeu de société ================= */
+const TYPES_JEU = ['Jeu', 'Extension', 'Accessoire'];
+function ouvrirJeuNew() {
+  S.form = { mode: 'jeu-new', v: { titre: '', type: 'Jeu', editeur: '', valeur: '', date: today(), remarque: '' } };
+  rendreJeuNew();
+}
+function lireJeuForm() { const v = S.form.v; ['titre', 'editeur', 'valeur', 'date', 'remarque'].forEach(k => { const e = $('#j-' + k); if (e) v[k] = e.value; }); }
+function rendreJeuNew() {
+  const v = S.form.v;
+  ouvrir(tete('Ajouter un jeu', 'Il rejoint la ludothèque et la valeur assurée') + `
+    <div class="lbl">Titre *</div><input class="field" id="j-titre" value="${esc(v.titre)}" placeholder="Ex. Les Aventuriers du Rail" maxlength="120">
+    <div class="lbl">Type</div><div class="chips wrap">${TYPES_JEU.map(t => `<button class="chip ${v.type === t ? 'on' : ''}" data-act="j-type" data-v="${t}">${t}</button>`).join('')}</div>
+    <div class="lbl">Éditeur <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><input class="field" id="j-editeur" value="${esc(v.editeur)}" maxlength="80">
+    <div class="grid2"><div><div class="lbl">Valeur à neuf (€)</div><input class="field mono" id="j-valeur" inputmode="decimal" value="${esc(v.valeur)}" placeholder="Ex. 45"></div>
+      <div><div class="lbl">Acquis le</div><input class="field mono" id="j-date" type="date" max="${today()}" value="${esc(v.date)}"></div></div>
+    <div class="lbl">Remarque <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><input class="field" id="j-remarque" value="${esc(v.remarque)}" maxlength="200">
+    <div class="err" id="j-err"></div>
+    <button class="go" data-act="j-save">Ajouter à la ludothèque</button>
+    <button class="go sec2" data-act="ludo">‹ Retour à la ludothèque</button>`);
+}
+function enregistrerJeu() {
+  lireJeuForm(); const v = S.form.v, titre = v.titre.trim().replace(/\s+/g, ' ');
+  if (!titre) { $('#j-err').textContent = 'Le titre est obligatoire'; return; }
+  const val = String(v.valeur).replace(/[\s€]/g, '').replace(',', '.');
+  if (val && !(+val >= 0 && +val <= 100000)) { $('#j-err').textContent = 'Valeur : un montant entre 0 et 100 000 €'; return; }
+  const J = S.d.jeux = S.d.jeux || [];
+  if (J.some(j => norm(j.titre) === norm(titre))) { $('#j-err').textContent = 'Ce jeu est déjà dans la ludothèque'; return; }
+  const jeu = { titre, type: v.type, editeur: v.editeur.trim(), date: v.date || '', valeur: val ? Math.round(+val * 100) / 100 : '', remarque: v.remarque.trim() };
+  const id = uid();
+  J.push(Object.assign({ id, row: null, pending: true, edition: '', source: jeu.valeur ? 'Saisi dans l\'appli' : '', sleeve: false, insert: false, proprio: '', assure: true }, jeu));
+  J.sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
+  const lot = S.d.inventaire.find(estLotJeux); if (lot) lot.prix = valeurLudo();
+  enfiler({ op: 'call', action: 'jeu-ajout', payload: { jeu: Object.assign({ assure: true }, jeu) }, after: 'jeuNeuf', id });
+  sauver(); ouvrirLudo(); rendre(true); toast('🎲 ' + titre + ' ajouté');
+}
+
+/* ================= 1.11 : factures reçues par mail (T3) ================= */
+function ouvrirFacMail() {
+  S.form = S.form && S.form.mode === 'facmail' ? S.form : { mode: 'facmail', choix: null, q: '' };
+  const f = S.form, FM = S.d.facturesMail || [];
+  let h = tete('📬 Factures reçues par mail', 'Trouvées dans Gmail. Range chacune sur son bien, ou ignore-la.');
+  if (!FM.length) h += '<div class="empty">Aucune facture en attente</div>';
+  FM.forEach(x => {
+    const lu = x.lu || {};
+    h += `<div class="list" style="margin-bottom:8px"><div class="item"><span>📄</span><div class="grow"><div class="ttl">${esc(x.sujet || x.nom || 'Facture')}</div>
+      <div class="desc">${esc(x.de || '')}${x.date ? ' · ' + fr(x.date) : ''}${lu.montant ? ' · <b>' + e2(lu.montant) + '</b>' : ''}${lu.magasin ? ' · ' + esc(lu.magasin) : ''}</div>
+      ${f.choix === x.id ? `<div class="lbl">Ranger sur quel bien ?</div><input class="field" id="fm-q" type="search" placeholder="Chercher un bien…" value="${esc(f.q)}"><div class="list" id="fm-biens" style="max-height:260px;overflow:auto">${listeBiensFm(f.q)}</div>` : ''}
+      <div class="btnrow" style="margin-top:6px"><a class="go sec2" href="${hrefSur(x.fichier)}" target="_blank" rel="noopener">Voir</a>${f.choix === x.id ? '<button class="go sec2" data-act="fm-annuler">Annuler</button>' : `<button class="go" data-act="fm-choisir" data-id="${esc(x.id)}">Ranger</button><button class="go sec2 ${f.ign === x.id ? 'danger' : ''}" data-act="fm-ignorer" data-id="${esc(x.id)}">${f.ign === x.id ? 'Confirmer' : 'Ignorer'}</button>`}</div>
+      </div></div></div>`;
+  });
+  h += `<button class="go sec2" data-act="fm-scan" ${f.scan ? 'disabled' : ''}>${f.scan ? 'Recherche dans Gmail…' : '🔎 Chercher maintenant dans Gmail'}</button>
+    <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px">Chaque matin, le carnet regarde les mails des 45 derniers jours avec une facture en PDF. Pour en forcer une, mets-lui le libellé Gmail « facture-carnet ». « Ignorer » met la copie du Drive à la corbeille, le mail reste dans Gmail.</p>`;
+  const sc = $('#sheet').scrollTop; ouvrir(h); if (S.form.garde) $('#sheet').scrollTop = sc; S.form.garde = false;
+  const q = $('#fm-q'); if (q) q.addEventListener('input', () => { f.q = q.value; $('#fm-biens').innerHTML = listeBiensFm(q.value); });
+}
+function listeBiensFm(q) {
+  const n = norm(q || ''), B = S.d.inventaire.filter(b => b.row && !b.pending && (!n || norm([b.objet, b.marque, b.piece, b.magasin].join(' ')).includes(n)));
+  if (!B.length) return '<div class="empty">Aucun bien</div>';
+  return B.slice(0, 60).map(b => `<div class="item tap" data-act="fm-lier" data-id="${esc(b.id)}"><div class="grow"><div class="ttl">${esc(b.objet)}</div><div class="desc">${esc(b.piece || '')}${b.facture ? ' · a déjà une facture' : ''}</div></div></div>`).join('');
+}
+async function lierFacMail(bienId, remplacer) {
+  const f = S.form, x = (S.d.facturesMail || []).find(y => y.id === f.choix), b = S.d.inventaire.find(y => y.id === bienId);
+  if (!x || !b) return;
+  if (b.facture && !remplacer) { if (!confirm('« ' + b.objet + ' » a déjà une facture.\n\nLa remplacer par celle-ci ? L\'ancienne reste dans le Drive.')) return; remplacer = true; }
+  toast('Rangement…');
+  try {
+    const r = await api('facmail-lier', { id: x.id, row: b.row, attendu: { objet: b.srvObjet || b.objet }, remplacer: !!remplacer }, nouvelUid());
+    if (!r.ok && r.error === 'DEJA') { if (!remplacer && confirm('Le fichier indique que ce bien a déjà une facture.\n\nLa remplacer par celle-ci ?')) return lierFacMail(bienId, true); toast('Facture pas rangée'); return; }
+    if (!r.ok) { toast('Pas rangée : ' + (r.message || 'erreur'), 'OK'); if (r.error === 'DECALE' || r.error === 'FACMAIL') { S.lastFetch = 0; rafraichir(true); } return; }
+    b.facture = r.facture; b.factureLabel = r.factureLabel || '📄 Facture';
+    S.d.facturesMail = S.d.facturesMail.filter(y => y.id !== x.id); f.choix = null; f.q = '';
+    sauver(); ouvrirFacMail(); rendre(true); toast('📄 Facture rangée sur « ' + b.objet + ' »');
+  } catch (e) { toast('Connexion impossible : réessaie avec du réseau'); }
+}
+async function ignorerFacMail(id) {
+  const f = S.form;
+  if (f.ign !== id) { f.ign = id; f.garde = true; return ouvrirFacMail(); }
+  try {
+    const r = await api('facmail-ignorer', { id }, nouvelUid());
+    if (!r.ok) { toast('Échec : ' + (r.message || 'erreur')); return; }
+    S.d.facturesMail = (S.d.facturesMail || []).filter(y => y.id !== id); f.ign = null; f.garde = true;
+    sauver(); ouvrirFacMail(); rendre(true); toast('Facture ignorée');
+  } catch (e) { toast('Connexion impossible : réessaie avec du réseau'); }
+}
+async function chercherFacMail() {
+  const f = S.form; f.scan = true; f.garde = true; ouvrirFacMail();
+  try {
+    const r = await api('facmail-liste', { scan: true }, null, 300000);
+    f.scan = false;
+    if (!r.ok) { toast('Échec : ' + (r.message || 'erreur')); }
+    else {
+      const avant = (S.d.facturesMail || []).length; S.d.facturesMail = r.liste || []; sauver(); rendre(true);
+      toast(r.erreur ? 'Recherche interrompue : ' + r.erreur : !r.cherche ? 'Recherche déjà faite il y a moins de 10 min' : S.d.facturesMail.length > avant ? '📬 ' + (S.d.facturesMail.length - avant) + ' nouvelle(s) facture(s)' : 'Rien de nouveau dans Gmail');
+    }
+  } catch (e) { f.scan = false; toast('Connexion impossible'); }
+  if (S.form === f) { f.garde = true; ouvrirFacMail(); }
 }
 
 /* ================= SANTÉ DU CARNET (1.10, lecture seule) =================
@@ -2121,6 +2342,10 @@ function libelleOp(op) {
   if (/^conso-/.test(a)) return 'Consommable' + nom(p.article);
   if (/^tache-/.test(a)) return 'Tâche' + nom(p.element || p.nouveau);
   if (/^passage-/.test(a)) return 'Passage modifié';
+  if (a === 'jeu-ajout') return 'Jeu ajouté' + nom((p.jeu || {}).titre);
+  if (a === 'jeu-assurer') return 'Jeu (valeur assurée)';
+  if (a === 'zone-renommer') return 'Zone renommée' + nom(p.nouveau);
+  if (a === 'plafond-save') return 'Plafond de l\'assurance';
   if (/^jeu-/.test(a)) return 'Trophées et réglages du jeu';
   return 'Saisie (' + a + ')';
 }
@@ -2234,6 +2459,9 @@ function apiEssai(action, x) {
   if (action === 'tache-maj') return { ok: true, row: x.row };
   if (action === 'tache-save') { const r = LS.get('essaiRow', 500) + 1; LS.set('essaiRow', r); return { ok: true, row: r, tache: Object.assign({}, x.tache, { row: r, dernier: '', prochain: '', jours: null, etat: 'À PLANIFIER', freqTxt: freqTxt(x.tache.freq) }) }; }
   if (action === 'export-statut') return { ok: true, statut: null, dernier: null };
+  if (action === 'zone-renommer' || action === 'plafond-save') return { ok: true };
+  if (action === 'facmail-liste') return { ok: true, liste: [], cherche: true };
+  if (action === 'jeu-ajout') { const r = LS.get('essaiRow', 500) + 1; LS.set('essaiRow', r); return { ok: true, row: r, jeu: Object.assign({}, x.jeu, { row: r }) }; }
   if (/^(export|photo|mail-test)/.test(action)) return non;
   const r = LS.get('essaiRow', 500) + 1; LS.set('essaiRow', r);
   return action === 'inv-save' ? { ok: true, row: x.row || r, bien: Object.assign({}, x.bien, { row: x.row || r }) } : { ok: true, row: x.row || r };   // comme le vrai script : le bien enregistré revient
@@ -2365,7 +2593,7 @@ document.addEventListener('click', ev => {
     case 'vue': S.vue = el.dataset.v; rendre(true); break;
     case 'hzone': S.hZone = el.dataset.z || null; rendre(true); break;
     case 'f-date': S.form.date = el.dataset.d; rendreFait(); break;
-    case 'f-duree': S.form.duree = el.dataset.v; rendreFait(); break;
+    case 'f-duree': S.form.duree = el.dataset.v; S.form.libre = false; S.form.dureeTxt = null; rendreFait(); break;
     case 'f-ok': validerFait(); break;
     case 'f-del': if (!S.form.arm) { S.form.arm = true; rendreFait(); } else { const h = S.d.historique.find(x => x.id === S.form.id); fermer(); if (h) supprimerPassage(h); } break;
     case 'passage': { const h = S.d.historique.find(x => x.id === el.dataset.id); if (h) ouvrirFait(h.element, h); break; }
@@ -2409,7 +2637,27 @@ document.addEventListener('click', ev => {
     case 'x-ann': S.form.annexes = el.dataset.v === '1'; rendreExport(); break;
     case 'x-go': lancerExport(); break;
     case 'x-stop': arreterExport(); break;
-    case 'x-ludo': S.form.ludo = el.dataset.v === '1'; rendreExport(); break;
+    case 'x-ludo': lireSin(); S.form.ludo = el.dataset.v === '1'; S.form.sin = null; rendreExport(); break;
+    case 'x-sin': S.form.ludo = false; S.form.sin = S.form.sin || { type: SINISTRES[0], date: today(), desc: '', biens: new Set() }; rendreExport(); break;
+    case 's-type': S.form.sin.type = el.dataset.v; rendreExport(); break;
+    case 's-bien': { const B = S.form.sin.biens, id = el.dataset.id; if (B.has(id)) B.delete(id); else B.add(id); rendreExport(); break; }
+    case 'jeu-new': ouvrirJeuNew(); break;
+    case 'j-type': lireJeuForm(); S.form.v.type = el.dataset.v; rendreJeuNew(); break;
+    case 'j-save': enregistrerJeu(); break;
+    case 'plafond': ouvrirPlafond(); break;
+    case 'pf-ok': enregistrerPlafond(); break;
+    case 'zones': ouvrirZones(); break;
+    case 'zone-edit': ouvrirZones(el.dataset.z); break;
+    case 'z-ok': renommerZone(); break;
+    case 'tri': S.form = null; ouvrirTri(); break;
+    case 'tri-t': { const R = S.form.retirer, id = el.dataset.id; if (R.has(id)) R.delete(id); else R.add(id); S.form.arm = false; const sc = $('#sheet').scrollTop; ouvrirTri(); $('#sheet').scrollTop = sc; break; }
+    case 'tri-ok': validerTri(); break;
+    case 'facmail': S.form = null; ouvrirFacMail(); break;
+    case 'fm-choisir': S.form.choix = el.dataset.id; S.form.q = ''; S.form.ign = null; S.form.garde = true; ouvrirFacMail(); break;
+    case 'fm-annuler': S.form.choix = null; S.form.garde = true; ouvrirFacMail(); break;
+    case 'fm-lier': lierFacMail(el.dataset.id); break;
+    case 'fm-ignorer': ignorerFacMail(el.dataset.id); break;
+    case 'fm-scan': chercherFacMail(); break;
     case 'export-ludo': ouvrirExport(true); break;
     case 'trophees': ouvrirTrophees(); break;
     case 'trophee': ouvrirTrophee(el.dataset.id); break;
@@ -2440,7 +2688,7 @@ document.addEventListener('click', ev => {
     case 'essai': changerCarnet(urlDe(ID_ESSAI)); break;
     case 'essai-zero': LS.del('cache'); LS.del('queue'); LS.del('essaiRow'); location.reload(); break;
     case 'essai-quitter': quitterEssai(); break;
-    case 'aquarium-bascule': LS.set('aquarium', !LS.get('aquarium', true)); ouvrirReglages(); rendre(true); toast(LS.get('aquarium', true) ? '🐟 Aquarium affiché' : 'Aquarium masqué'); break;   // 1.9.7 : réglage par carnet
+    case 'aquarium-bascule': LS.set('aquarium', !LS.get('aquarium', false)); ouvrirReglages(); rendre(true); toast(LS.get('aquarium', false) ? '🐟 Aquarium affiché' : 'Aquarium masqué'); break;   // 1.9.7 : réglage par carnet
     case 'aller-carnet': if (ID_OK.test(el.dataset.id || '')) changerCarnet(urlDe(el.dataset.id)); break;
   }
 });
