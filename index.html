@@ -101,7 +101,8 @@ main{padding:14px 14px 0}
 .rowline{display:flex;align-items:center;gap:10px}
 
 /* ---------- puces ---------- */
-.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;margin:0 -14px;padding-left:14px;padding-right:14px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;padding:2px 0 6px;margin:0}   /* 1.13 : les filtres passent à la ligne (plus de défilement sur le côté) */
+.chips:not(.wrap) .chip{min-height:32px;padding:4px 9px 3px;font-size:12px}
 .chips::-webkit-scrollbar{display:none}
 .chips.wrap{flex-wrap:wrap;margin:0;padding:2px 0 6px;overflow:visible}
 .chip{flex:none;min-height:36px;display:inline-flex;align-items:center;font-family:var(--t);font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:20px;padding:5px 11px 4px;background:var(--paper);white-space:nowrap}
@@ -470,7 +471,7 @@ const E0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }), E2 = ne
 const e0 = v => E0.format(Math.round(v || 0)) + ' €';
 const e2 = v => E2.format(v || 0) + ' €';
 const ech = j => j == null ? '' : j < 0 ? 'retard ' + (-j) + ' j' : j === 0 ? "aujourd'hui" : 'dans ' + j + ' j';
-const freqTxt = n => !n ? '—' : n === 1 ? 'Chaque mois' : n === 12 ? 'Chaque année' : n === 24 ? 'Tous les 2 ans' : 'Tous les ' + n + ' mois';
+const freqTxt = n => !n ? '—' : n < 0 ? (n === -1 ? 'Chaque semaine' : 'Toutes les ' + (-n) + ' semaines') : n === 1 ? 'Chaque mois' : n === 12 ? 'Chaque année' : n === 24 ? 'Tous les 2 ans' : 'Tous les ' + n + ' mois';
 
 const ICON = {
   check: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -501,7 +502,7 @@ const gStamp = s => s ? `<span class="stamp st-${esc(String(s).replace(/[\sÉÔ]
 const S = {
   d: null, key: LS.get('key', ''), queue: LS.get('queue', []),
   tab: LS.get('tab', 'bord'), fEt: 'TOUT', fZone: null, vue: 'urgence',
-  hZone: null, iq: '', iPiece: null, iFiltre: null, form: null, busy: false, lastFetch: 0, facAttente: new Set()
+  hZone: null, iq: '', tq: '', iPiece: null, iFiltre: null, form: null, busy: false, lastFetch: 0, facAttente: new Set()
 };
 (function () { const c = LS.get('cache', null); if (c) S.d = c; })();
 const apiUrl = () => URL_CARNET;   // 1.9 : fixé au démarrage ; changer de carnet recharge la page
@@ -810,14 +811,20 @@ function vEntretien() {
   const zones = [...new Set(E.map(t => t.zone))];
   h += `<div class="chips"><button class="chip ${!S.fZone ? 'on' : ''}" data-act="fzone" data-z="">Toutes</button>${zones.map(z => `<button class="chip ${S.fZone === z ? 'on' : ''}" data-act="fzone" data-z="${esc(z)}">${esc(z)}</button>`).join('')}</div>`;
   h += `<div class="rowline" style="justify-content:flex-end;margin:4px 0 8px;gap:6px"><span class="muted" style="font-size:12px">Trier :</span><button class="chip ${S.vue === 'urgence' ? 'on' : ''}" data-act="vue" data-v="urgence">Urgence</button><button class="chip ${S.vue === 'zone' ? 'on' : ''}" data-act="vue" data-v="zone">Zone</button></div>`;
-  let L = E.filter(t => (S.fEt === 'TOUT' || t.etat === S.fEt) && (!S.fZone || t.zone === S.fZone));
   const ajout = peutAjouter() ? '<button class="go sec2" data-act="tache-new" style="margin-top:12px">＋ Ajouter une tâche</button>' : '';
-  if (!L.length) return h + '<div class="list"><div class="empty">Aucune tâche ici 👌</div></div>' + ajout;
+  if (E.length > 5) h += `<div class="search">${ICON.search}<input id="tq" type="search" placeholder="Chercher une tâche, une zone, un produit…" value="${esc(S.tq || '')}"></div>`;   // 1.13
+  return h + `<div id="tlist">${listeTaches()}</div>` + ajout;
+}
+function listeTaches() {   // 1.13 : à part, pour que la recherche ne recrée pas le champ (le clavier reste ouvert)
+  const q = norm(S.tq || '').trim(), mots = q ? q.split(/\s+/) : [];
+  const L = S.d.entretien.filter(t => (S.fEt === 'TOUT' || t.etat === S.fEt) && (!S.fZone || t.zone === S.fZone) && mots.every(m => norm([t.element, t.zone, t.intervention, t.outils, t.notes].join(' ')).includes(m)));
+  if (!L.length) return `<div class="list"><div class="empty">${q ? 'Aucune tâche ne correspond à « ' + esc(S.tq.trim()) + ' »' + (S.fEt !== 'TOUT' || S.fZone ? ' avec ces filtres' : '') : 'Aucune tâche ici 👌'}</div></div>`;
+  let h = '';
   if (S.vue === 'zone') {
     const g = {}; L.forEach(t => (g[t.zone] = g[t.zone] || []).push(t));
     Object.keys(g).forEach(z => h += `<div class="month"><span>${esc(z)}</span><span>${g[z].length}</span></div><div class="list">${g[z].sort(ordreUrg).map(t => ligneTache(t)).join('')}</div>`);
   } else h += `<div class="list">${L.sort(ordreUrg).map(t => ligneTache(t)).join('')}</div>`;
-  return h + ajout;
+  return h;
 }
 
 /* ---------- 1.9.4 : ajouter une tâche d'entretien, une pièce, une catégorie (script 2.0 : serveur.ajouts) ---------- */
@@ -826,17 +833,22 @@ const peutAjouter = () => ESSAI || !!(S.d && S.d.serveur && S.d.serveur.ajouts);
 const sv2 = k => ESSAI || !!(S.d && S.d.serveur && S.d.serveur[k]);
 const aNotes = () => sv2('notes');
 const FREQS = [1, 2, 3, 4, 6, 12, 24];
+const freqsForm = () => (sv2('semaines') ? [-1, -2] : []).concat(FREQS);   // 1.13 : semaines si le script (2.3) et le Sheet les savent
+const freqPuce = n => n < 0 ? (n === -1 ? '1 semaine' : -n + ' semaines') : n === 12 ? '1 an' : n === 24 ? '2 ans' : n + ' mois';
 function ouvrirTacheNew() {
   S.form = { mode: 'tache', v: { zone: S.fZone || '', element: '', intervention: '', freq: 6, outils: '', notes: '' }, zoneNeuve: false };
   rendreTacheNew();
+}
+function preparerFreq(f) {   // fréquence hors des puces (ex. 5 mois, 3 semaines) : ouvre « Autre… »
+  const n = +f.v.freq; f.autre = !!n && !freqsForm().includes(n); f.unite = n < 0 ? 's' : 'm'; f.fn = n ? Math.abs(n) : '';
 }
 const dejaFaite = el => histo().some(h => norm(h.element) === norm(el));
 function ouvrirTacheEdit(el) {   // 1.9.5 : modifier / supprimer une tâche (nom et suppression seulement si aucun passage)
   const t = S.d.entretien.find(x => x.element === el); if (!t) return;
   // nom figé seulement si un passage de cette tâche attend encore le réseau (sinon le script renomme aussi l'historique)
   const enAttente = S.queue.some(o => (o.op === 'fait' || o.op === 'maj') ? (S.d.historique.find(h => h.id === o.id) || o.h || {}).element === t.element : o.op === 'annuler' && o.attendu && o.attendu.element === t.element);
-  S.form = { mode: 'tache', edit: t.id, v: { zone: t.zone, element: t.element, intervention: t.intervention || '', freq: t.freq || 6, outils: t.outils || '', notes: t.notes || '' }, zoneNeuve: false, nomFige: enAttente, aPassages: dejaFaite(t.element) };
-  rendreTacheNew();
+  S.form = { mode: 'tache', edit: t.id, v: { zone: t.zone, element: t.element, intervention: t.intervention || '', freq: t.freq || 6, outils: t.outils || '', notes: t.notes || '' }, zoneNeuve: false, nomFige: enAttente, aPassages: dejaFaite(t.element), nPassages: histo().filter(h => norm(h.element) === norm(t.element)).length };
+  preparerFreq(S.form); rendreTacheNew();
 }
 function rendreTacheNew() {
   const f = S.form, v = f.v, zones = [...new Set(S.d.entretien.map(t => t.zone).filter(Boolean))];
@@ -848,18 +860,21 @@ function rendreTacheNew() {
     <div class="lbl">Élément *</div><input class="field" id="t-element" value="${esc(v.element)}" placeholder="Ex. Chaudière" maxlength="80" ${f.nomFige ? 'readonly style="opacity:.6"' : ''}>
     ${f.nomFige ? '<div class="muted" style="font-size:12px;margin-top:3px">Un passage de cette tâche attend le réseau : tu pourras la renommer quand il sera parti.</div>' : f.edit && f.aPassages ? '<div class="muted" style="font-size:12px;margin-top:3px">Ses passages déjà notés suivront le nouveau nom.</div>' : ''}
     <div class="lbl">Ce qu'il faut faire</div><textarea class="field" id="t-intervention" placeholder="Ex. Faire l'entretien annuel" maxlength="500">${esc(v.intervention)}</textarea>
-    <div class="lbl">Tous les…</div><div class="chips wrap">${FREQS.map(n => `<button class="chip ${+v.freq === n ? 'on' : ''}" data-act="t-freq" data-v="${n}">${n === 12 ? '1 an' : n === 24 ? '2 ans' : n + ' mois'}</button>`).join('')}</div>
+    <div class="lbl">Tous les…</div><div class="chips wrap">${freqsForm().map(n => `<button class="chip ${!f.autre && +v.freq === n ? 'on' : ''}" data-act="t-freq" data-v="${n}">${freqPuce(n)}</button>`).join('')}<button class="chip ${f.autre ? 'on' : ''}" data-act="t-freq-autre">Autre…</button></div>
+    ${f.autre ? `<div class="rowline" style="gap:8px;align-items:center;margin-top:4px"><span class="muted">${f.unite === 's' ? 'Toutes les' : 'Tous les'}</span><input class="field mono" id="t-fn" type="number" inputmode="numeric" min="1" max="${f.unite === 's' ? 52 : 60}" value="${esc(String(f.fn || ''))}" placeholder="ex. 5" style="width:80px;margin:0">${sv2('semaines') ? `<button class="chip ${f.unite === 's' ? 'on' : ''}" data-act="t-funit" data-u="s">semaines</button>` : ''}<button class="chip ${f.unite !== 's' ? 'on' : ''}" data-act="t-funit" data-u="m">mois</button></div>` : ''}
     <div class="lbl">Outillage & produits <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><input class="field" id="t-outils" value="${esc(v.outils)}" maxlength="200">
     ${aNotes() ? `<div class="lbl">Mes notes <span style="text-transform:none;letter-spacing:0">(facultatif)</span></div><textarea class="field" id="t-notes" placeholder="Ex. pyrolyse 2 h 30 + 30 min de préparation ; filtre réf. ABC123" maxlength="1000">${esc(v.notes || '')}</textarea>` : ''}
     ${f.edit ? '' : '<div class="note">Elle apparaîtra en « Jamais faite » : note son premier passage avec FAIT, la prochaine date se calculera seule.</div>'}
     <div class="err" id="t-err"></div>
     <button class="go" data-act="t-save">${f.edit ? 'Enregistrer' : '＋ Ajouter la tâche'}</button>
-    ${f.edit && !f.aPassages ? `<button class="go danger ${f.arm ? 'armed' : ''}" data-act="t-del">${f.arm ? 'Confirmer la suppression' : 'Supprimer cette tâche'}</button>` : ''}
-    ${f.edit && f.aPassages ? '<div class="muted" style="font-size:12px;margin-top:8px">Elle a déjà des passages notés : elle ne se supprime pas ici, pour ne pas perdre son historique.</div>' : ''}`);
+    ${f.edit && (!f.aPassages || sv2('supprTout')) ? `<button class="go danger ${f.arm ? 'armed' : ''}" data-act="t-del">${f.arm ? 'Confirmer la suppression' : 'Supprimer cette tâche'}</button>` : ''}
+    ${f.edit && f.aPassages && sv2('supprTout') && f.arm ? `<div class="muted" style="font-size:12px;margin-top:4px">La tâche disparaît du carnet et des mails. Ses ${f.nPassages > 1 ? f.nPassages + ' passages déjà notés restent' : 'passages déjà notés restent'} dans l'historique.</div>` : ''}
+    ${f.edit && f.aPassages && !sv2('supprTout') ? '<div class="muted" style="font-size:12px;margin-top:8px">Elle a déjà des passages notés : elle ne se supprime pas ici, pour ne pas perdre son historique.</div>' : ''}`);
 }
 function lireTacheForm() {
   const v = S.form.v; ['element', 'intervention', 'outils', 'notes'].forEach(k => { const e = $('#t-' + k); if (e) v[k] = e.value.trim(); });
   const z = $('#t-zone'); if (z) v.zone = z.value.trim();
+  const fn = $('#t-fn'); if (fn) S.form.fn = fn.value.trim();
 }
 function modifierTache(t, champs) {
   const creation = S.queue.findIndex(o => o.action === 'tache-save' && o.id === t.id), tentee = creation >= 0 && S.queue[creation].tente;
@@ -882,8 +897,12 @@ function supprimerTache() {
   const t = S.d.entretien.find(x => x.id === f.edit); if (!t) return fermer();
   const creation = S.queue.findIndex(o => o.action === 'tache-save' && o.id === t.id), tentee = creation >= 0 && S.queue[creation].tente;
   if (!t.row && creation < 0 && !S.queue.some(o => o.after === 'tache' && o.id === t.id)) { $('#t-err').textContent = 'Cette tâche est en cours d\'envoi : réessaie dans un instant'; return; }
-  if (creation >= 0 && !tentee) retirerEnAttente('tache', t.id);   // jamais tentée : on l'annule simplement
-  else enfiler({ op: 'call', action: 'tache-del', id: t.id, payload: { row: t.row || null, attendu: { element: t.srvEl || (creation >= 0 ? S.queue[creation].payload.tache.element : t.element) } } });
+  if (creation >= 0 && !tentee) {   // jamais tentée : on l'annule simplement, avec ses passages pas encore partis (1.13, carnet-code)
+    retirerEnAttente('tache', t.id);
+    const ids = new Set(S.queue.filter(o => (o.op === 'fait' || o.op === 'maj') && !o.tente && (S.d.historique.find(h => h.id === o.id) || o.h || {}).element === t.element).map(o => o.id));
+    S.queue = S.queue.filter((o, i) => (i === 0 && S.busy) || !((o.op === 'fait' || o.op === 'maj') && ids.has(o.id))); S.d.historique = S.d.historique.filter(h => !ids.has(h.id));
+  }
+  else enfiler({ op: 'call', action: 'tache-del', id: t.id, payload: Object.assign({ row: t.row || null, attendu: { element: t.srvEl || (creation >= 0 ? S.queue[creation].payload.tache.element : t.element) } }, sv2('supprTout') ? { avecPassages: true } : {}) });   // 1.13 : script 2.3, toute tâche supprimable (ses passages restent)
   S.d.entretien = S.d.entretien.filter(x => x !== t); sauver(); fermer(); rendre(true); toast('Tâche supprimée');
 }
 function enregistrerTache() {
@@ -893,6 +912,11 @@ function enregistrerTache() {
   const zc = z => norm(z).replace(/[^a-z0-9]/g, ''), zx = S.d.entretien.map(t => t.zone).find(z => z && zc(z) === zc(v.zone));
   if (zx) v.zone = zx;   // « cuisine » → « 🍳 Cuisine » : pas de zone en double
   if (!v.element) { $('#t-err').textContent = "Donne un nom à l'élément"; return; }
+  if (S.form.autre) {   // 1.13 : fréquence choisie librement
+    const n = +S.form.fn, sem = S.form.unite === 's' && sv2('semaines');
+    if (!Number.isInteger(n) || n < 1 || n > (sem ? 52 : 60)) { $('#t-err').textContent = sem ? 'Fréquence : un nombre entier de 1 à 52 semaines' : 'Fréquence : un nombre entier de 1 à 60 mois'; return; }
+    v.freq = sem ? -n : n;
+  }
   const ici = S.form.edit ? S.d.entretien.find(x => x.id === S.form.edit) : null;
   if (S.d.entretien.some(t => t !== ici && norm(t.element) === norm(v.element))) { $('#t-err').textContent = 'Cette tâche existe déjà dans le carnet'; return; }
   const champs = { zone: v.zone, element: v.element, intervention: v.intervention, freq: +v.freq, outils: v.outils, notes: v.notes || '' };
@@ -1610,7 +1634,7 @@ function choisirTheme(id) {
 }
 
 /* ---------- retards passés (reconstitués depuis l'historique) ---------- */
-const plusFreq = (d, f) => Number.isInteger(+f) ? edate(d, +f) : addDays(d, Math.round(f * 30.44));
+const plusFreq = (d, f) => +f < 0 ? addDays(d, Math.round(-7 * f)) : Number.isInteger(+f) ? edate(d, +f) : addDays(d, Math.round(f * 30.44));   // 1.13 : négatif = semaines
 const lundi = s => { const d = dOf(s); return addDays(s, -((d.getDay() + 6) % 7)); };
 function datesDe(el) { const auj = today(); return [...new Set(histo().filter(h => h.element === el && h.date <= auj).map(h => h.date))].sort(); }
 // périodes [debut, fin[ pendant lesquelles une tâche était en retard (au lendemain de l'échéance, jusqu'au passage suivant)
@@ -2112,12 +2136,13 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
   const d = S.d || {}, inv = mod('inventaire') && !!((d.inventaire || []).length || ((d.listes || {}).pieces || []).length || !EST_T3);
   const bloc = (titre, lignes) => `<div class="lbl">${titre}</div><div class="kv">${lignes.filter(Boolean).map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join('')}</div>`;
   let h = bloc('L\'entretien', [
-    ['🔧 Les tâches', 'Chaque tâche a une fréquence (tous les 3 mois, tous les ans…). Le carnet calcule la prochaine date à partir du dernier passage.'],
+    ['🔧 Les tâches', 'Chaque tâche a une fréquence (' + (sv2('semaines') ? 'chaque semaine, toutes les 2 semaines, ' : '') + 'tous les 3 mois, tous les ans… ou « Autre… » pour choisir la tienne). Le carnet calcule la prochaine date à partir du dernier passage.'],
     ['✓ C\'est fait', 'Touche FAIT à côté d\'une tâche (ou ouvre-la, puis « ✓ C\'est fait ») : choisis le jour (aujourd\'hui, hier…) et, si tu veux, la durée (ou tape-la : « 3h », « 2h30 », « 45 minutes ») : note le temps passé par toi, pas celui où l\'appareil tourne seul (pyrolyse). La prochaine date se recalcule aussitôt.'],
     ['🚦 Les états', '<b>En retard</b> dès le lendemain de la date prévue · <b>Sous 30 jours</b> : à caler dans l\'agenda · <b>RAS</b> : rien à signaler · <b>Jamais faites</b> : à planifier une 1re fois.'],
-    ['✉️ Le mail', 'Le matin où une tâche arrive à échéance, un mail part, <b>une seule fois</b> : jamais de relance. La tâche reste en retard dans l\'appli jusqu\'à « C\'est fait ».'],
+    ['✉️ Le mail', 'Le matin où une tâche arrive à échéance, un mail part, <b>une seule fois</b> : jamais de relance. La tâche reste en retard dans l\'appli jusqu\'à « C\'est fait ».' + (sv2('mailsReglable') && !ESSAI ? ' Pas envie de mails ? Réglages › « Couper les mails » (et « Remettre les mails » pour revenir).' : '')],
+    ['🔎 Chercher', 'En haut de la liste de l\'onglet Entretien : tape un mot (« filtre », « joint », un produit…). Les filtres (état, zone) s\'ajoutent à la recherche.'],
     ['📒 Historique', 'Tous les passages notés. Touche un passage pour corriger sa date ou sa durée, ou le supprimer (il faut toucher deux fois).'],
-    peutAjouter() && ['＋ Nouvelle tâche', 'En bas de l\'onglet Entretien : « Ajouter une tâche » (zone, élément, ce qu\'il faut faire, fréquence en mois). Elle arrive en « Jamais faite » ; note son premier passage avec FAIT. Pour la corriger : touche-la, « Modifier la tâche » (même son nom' + (aNotes() ? ', et « Mes notes » pour tes astuces ou références' : '') + ' ; elle se supprime tant qu\'aucun passage n\'est noté).'],
+    peutAjouter() && ['＋ Nouvelle tâche', 'En bas de l\'onglet Entretien : « Ajouter une tâche » (zone, élément, ce qu\'il faut faire, fréquence). Elle arrive en « Jamais faite » ; note son premier passage avec FAIT. Pour la corriger : touche-la, « Modifier la tâche » (même son nom' + (aNotes() ? ', et « Mes notes » pour tes astuces ou références' : '') + (sv2('supprTout') ? ' ; « Supprimer cette tâche » en bas, deux appuis : ses passages déjà notés restent dans l\'historique).' : ' ; elle se supprime tant qu\'aucun passage n\'est noté).')],
     (sv2('zones') || peutAjouter()) && ['🏷 Personnaliser', 'Réglages › « Personnaliser le carnet » : renommer une zone' + (peutAjouter() ? ', retirer d\'un coup les tâches de départ qui ne te concernent pas' : '') + (sv2('plafondModifiable') && mod('inventaire') ? ', changer le plafond de l\'assurance' : '') + '.'],
     mod('consommables') && ['🧴 Consommables', 'Dans l\'onglet Entretien : les produits d\'entretien et ce qu\'il reste à racheter.']
   ]);
@@ -2160,7 +2185,7 @@ function ouvrirReglages() {
   S.form = { mode: 'reglages' };
   ouvrir(tete('Réglages') + `
     <div class="kv">
-      <div>Mail d'échéance</div><div>${sv.mailPause ? (EST_T3 ? '⏸ en pause tant que le fichier est chez son propriétaire d\'origine' : '⏸ en pause pour l\'instant') : sv.mailActif ? '✅ actif · une seule fois par tâche, le matin de son échéance' : ESSAI ? 'aucun mail dans le carnet d\'essai' : EST_T3 ? '⚠️ inactif : lance « installer » dans Apps Script' : '⚠️ inactif'}</div>
+      <div>Mail d'échéance</div><div>${sv.mailsCoupes && !sv.mailPause ? '🔕 coupé par toi (bouton juste en dessous)' : sv.mailPause ? (EST_T3 ? '⏸ en pause tant que le fichier est chez son propriétaire d\'origine' : '⏸ en pause pour l\'instant') : sv.mailActif ? '✅ actif · une seule fois par tâche, le matin de son échéance' : ESSAI ? 'aucun mail dans le carnet d\'essai' : EST_T3 ? '⚠️ inactif : lance « installer » dans Apps Script' : '⚠️ inactif'}</div>
       <div>Envoyé à</div><div>${esc(sv.destinataire || '—')}</div>
       <div>Dernier mail</div><div class="mono">${sv.dernierMail ? new Date(sv.dernierMail).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'aucun pour l\'instant'}</div>
       <div>Écritures</div><div>${S.queue.filter(o => !o.facultatif).length + S.facAttente.size ? (S.queue.filter(o => !o.facultatif).length + S.facAttente.size) + ' en attente d\'envoi' : 'tout est enregistré'}</div>
@@ -2183,9 +2208,16 @@ function ouvrirReglages() {
 }
 
 /* ================= 1.11 : personnaliser le carnet (plafond, zones, tâches de départ) ================= */
+function basculerMails() {   // 1.13 (script 2.3) : couper / remettre les mails automatiques
+  const sv = S.d.serveur, coupe = !sv.mailsCoupes;
+  enfiler({ op: 'call', action: 'mails-reglage', payload: { actif: !coupe } });
+  sv.mailsCoupes = coupe; sauver(); ouvrirReglages();
+  toast(coupe ? '🔕 Mails coupés : plus aucun mail automatique' : '🔔 Mails remis : prochain point demain matin');
+}
 function reglagesCarnet() {
   if (!S.d) return '';
-  const L = [];
+  const L = [], sv = S.d.serveur || {};
+  if (!ESSAI && sv.mailsReglable && !sv.mailPause) L.push(`<div class="item tap" data-act="mails-bascule"><span>${sv.mailsCoupes ? '🔕' : '🔔'}</span><div class="grow"><div class="ttl">${sv.mailsCoupes ? 'Remettre les mails' : 'Couper les mails'}</div><div class="desc">${sv.mailsCoupes ? 'Coupés : aucun mail d\'échéance, de garantie ni de plafond. Les tâches restent dans l\'appli.' : 'Échéances, garanties, plafond : un mail chacun, une seule fois. Touche pour ne plus en recevoir.'}</div></div></div>`);
   if (sv2('plafondModifiable') && mod('inventaire')) L.push(`<div class="item tap" data-act="plafond"><span>🛡</span><div class="grow"><div class="ttl">Plafond de l'assurance</div><div class="desc">${+S.d.plafond ? e0(+S.d.plafond) + ' · alerte à 95 %' : 'Pas de plafond : aucune alerte'}</div></div></div>`);
   if (sv2('zones') && zonesCarnet().length) L.push(`<div class="item tap" data-act="zones"><span>🏷</span><div class="grow"><div class="ttl">Mes zones</div><div class="desc">${zonesCarnet().length} zones · renommer (ex. « Séjour » → « Salon »)</div></div></div>`);
   if (peutAjouter() && tachesDepart().length) L.push(`<div class="item tap" data-act="tri"><span>🧹</span><div class="grow"><div class="ttl">Trier les tâches de départ</div><div class="desc">${tachesDepart().length} jamais faites : garder ou retirer</div></div></div>`);
@@ -2379,6 +2411,7 @@ function libelleOp(op) {
   if (a === 'jeu-assurer') return 'Jeu (valeur assurée)';
   if (a === 'zone-renommer') return 'Zone renommée' + nom(p.nouveau);
   if (a === 'plafond-save') return 'Plafond de l\'assurance';
+  if (a === 'mails-reglage') return p.actif ? 'Mails remis en route' : 'Mails coupés';
   if (/^jeu-/.test(a)) return 'Trophées et réglages du jeu';
   return 'Saisie (' + a + ')';
 }
@@ -2467,7 +2500,7 @@ function donneesEssai() {
     ['Buanderie', 'Lave-linge', 'Nettoyer le filtre et le joint', 2, -50], ['Entrée', 'VMC', 'Nettoyer les bouches', 6, -30]];
   let r = 4; const hist = [];
   const ent = T.map(([zone, element, intervention, freq, il]) => {
-    if (il != null) { hist.push({ row: ++r, date: j(il), element, zone, duree: 15 }); hist.push({ row: ++r, date: plusFreq(j(il), -freq) > j(-400) ? plusFreq(j(il), -freq) : j(il - 90), element, zone, duree: '' }); }
+    if (il != null) { hist.push({ row: ++r, date: j(il), element, zone, duree: 15 }); hist.push({ row: ++r, date: edate(j(il), -freq) > j(-400) ? edate(j(il), -freq) : j(il - 90), element, zone, duree: '' }); }
     const dernier = il == null ? '' : j(il), prochain = dernier ? plusFreq(dernier, freq) : '';
     return { row: ++r, zone, element, intervention, freq, freqTxt: 'tous les ' + (freq === 12 ? 'ans' : freq + ' mois'), dernier, prochain, jours: null, etat: '', outils: '' };
   });
@@ -2640,7 +2673,10 @@ document.addEventListener('click', ev => {
     case 'tache-new': ouvrirTacheNew(); break;
     case 't-zone': lireTacheForm(); S.form.zoneNeuve = false; S.form.v.zone = el.dataset.z; rendreTacheNew(); break;
     case 't-zone-neuve': lireTacheForm(); S.form.zoneNeuve = true; S.form.v.zone = ''; rendreTacheNew(); setTimeout(() => { const e = $('#t-zone'); if (e) e.focus(); }, 50); break;
-    case 't-freq': lireTacheForm(); S.form.v.freq = +el.dataset.v; rendreTacheNew(); break;
+    case 't-freq': lireTacheForm(); S.form.v.freq = +el.dataset.v; S.form.autre = false; rendreTacheNew(); break;
+    case 't-freq-autre': lireTacheForm(); if (!S.form.autre) { S.form.autre = true; S.form.fn = ''; S.form.unite = S.form.unite || 'm'; } rendreTacheNew(); { const i = $('#t-fn'); if (i) i.focus(); } break;
+    case 't-funit': lireTacheForm(); S.form.unite = el.dataset.u; rendreTacheNew(); break;
+    case 'mails-bascule': basculerMails(); break;
     case 't-save': enregistrerTache(); break;
     case 't-del': supprimerTache(); break;
     case 'tache-edit': ouvrirTacheEdit(el.dataset.el); break;
@@ -2725,6 +2761,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'iq') { S.iq = ev.target.value; $('#ilist').innerHTML = listeBiens(); }
+  if (ev.target.id === 'tq') { S.tq = ev.target.value; $('#tlist').innerHTML = listeTaches(); }
   if (ev.target.id === 'lq') { S.lq = ev.target.value; $('#llist').innerHTML = listeJeux(); }
 });
 $('#fileIn').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) envoyerPhoto(f); });
