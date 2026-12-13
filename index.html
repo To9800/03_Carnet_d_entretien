@@ -188,6 +188,8 @@ nav.tabs .tab[hidden]{display:flex;visibility:hidden;pointer-events:none}   /* 1
 .field:focus{border-color:var(--ink)}
 textarea.field{min-height:70px;resize:vertical}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.voyant{width:14px;height:14px;border-radius:50%;flex:none;display:inline-block}.voyant.v-vert{background:var(--grn)}.voyant.v-orange{background:var(--yel)}.voyant.v-rouge{background:var(--red)}
+.sante{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--rule);border-left:6px solid var(--grn);border-radius:4px;padding:12px;margin-bottom:12px;background:var(--card)}.sante.v-orange{border-left-color:var(--yel)}.sante.v-rouge{border-left-color:var(--red)}.sante .voyant{margin-top:3px}
 .kv{display:grid;grid-template-columns:118px 1fr;gap:0;border:1px solid var(--rule);border-radius:4px;overflow:hidden;background:var(--card)}
 .kv>div{padding:8px 10px;border-bottom:1px dashed var(--rule);font-size:14px}
 .kv>div:nth-child(odd){font-family:var(--t);font-size:11.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);background:var(--paper2)}
@@ -527,7 +529,13 @@ function api(action, extra, uid) {
   const ab = window.AbortController ? new AbortController() : null, minu = ab ? setTimeout(() => ab.abort(), 30000) : null;
   return fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow', signal: ab ? ab.signal : undefined })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(j => { noterContact(j); return j; }, e => { noterContact(null, e); throw e; })
     .finally(() => clearTimeout(minu));
+}
+/* 1.10 : page « Santé du carnet » : on retient le dernier échange réussi avec le script (et la dernière panne), par carnet */
+function noterContact(j, e) {
+  if (j && j.ok) LS.set('contactOk', Date.now());
+  else LS.set('contactKO', { t: Date.now(), why: j ? (j.error === 'CLE' ? 'clé refusée' : (j.message || j.error || 'erreur du script')) : (e && e.name === 'AbortError' ? 'pas de réponse en 30 s' : 'pas de réseau') });
 }
 const nouvelUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 function setSync(s) { $('#dot').className = 'dot' + (s === 'sync' ? ' sync' : s === 'off' ? ' off' : ''); }
@@ -571,7 +579,7 @@ async function rafraichir(force) {
 
 /* file d'écritures : l'écran se met à jour tout de suite, l'envoi suit */
 function enfiler(op) {
-  op.uid = op.uid || nouvelUid();   // 1.8 : identifiant unique, le serveur ignore un renvoi (plus de doublon après une coupure)
+  op.uid = op.uid || nouvelUid(); op.t = op.t || Date.now();   // 1.10 : heure de la saisie (page Santé)   // 1.8 : identifiant unique, le serveur ignore un renvoi (plus de doublon après une coupure)
   // 1.8 : un élément créé puis modifié avant l'envoi → une seule écriture (la dernière), pas deux lignes
   if (op.op === 'call' && op.action === 'jeu-save') {   // 1.8.1 : thème/trophées : seule la dernière sauvegarde compte
     const q = S.queue.find((o, i) => !(i === 0 && S.busy) && o.action === 'jeu-save');
@@ -1412,7 +1420,9 @@ function semaines() {
   const P = periodesRetard(), auj = today(), out = [];
   for (let ws = lundi(d0); ws <= auj; ws = addDays(ws, 7)) {
     const we = addDays(ws, 7);
-    const etat = joursVacances(ws, we) >= 4 ? 'vac' : P.some(p => p.debut < we && p.fin > ws) ? 'ko' : 'ok';
+    // 1.10 (carnet-syndic) : un retard qui ne tombe QUE sur des jours de vacances ne casse pas la série
+    const retardHorsVac = p => { for (let d = p.debut > ws ? p.debut : ws, f = p.fin < we ? p.fin : we; d < f; d = addDays(d, 1)) if (!enVacances(d)) return true; return false; };
+    const etat = joursVacances(ws, we) >= 4 ? 'vac' : P.some(p => p.debut < we && p.fin > ws && retardHorsVac(p)) ? 'ko' : 'ok';
     out.push({ ws, etat });
   }
   return out;
@@ -1922,6 +1932,7 @@ function ouvrirReglages() {
       <div>Écritures</div><div>${S.queue.length ? S.queue.length + ' en attente d\'envoi' : 'tout est enregistré'}</div>
       <div>Version</div><div class="mono">app ${VERSION} · api ${esc(sv.version || '?')}</div>
     </div>
+    ${FIGE || ESSAI ? '' : `<div class="list" style="margin:8px 0"><div class="item tap" data-act="sante"><span>🩺</span><div class="grow"><div class="ttl">Santé du carnet</div><div class="desc">Versions, dernier contact avec le script, saisies en attente, hors connexion</div></div><span class="voyant v-${sante().niveau}"></span></div></div>`}
     <button class="go" data-act="trophees">🏆 Trophées, thèmes et vacances</button>
     <div class="list" style="margin:8px 0"><div class="item tap" data-act="aquarium-bascule"><span>🐟</span><div class="grow"><div class="ttl">Aquarium sur l'accueil</div><div class="desc">${LS.get('aquarium', true) ? 'Affiché : un poisson par trophée. Touche pour le masquer.' : 'Masqué. Touche pour le réafficher.'}</div></div><span class="badge">${LS.get('aquarium', true) ? 'Affiché' : 'Masqué'}</span></div></div>
     <button class="go sec2" data-act="aide-r">❓ Comment ça marche</button>
@@ -1935,6 +1946,68 @@ function ouvrirReglages() {
       <div class="item tap" data-act="autre-carnet"><span>🔗</span><div class="grow"><div class="ttl">J'ai reçu un lien de carnet</div><div class="desc">Ouvrir le carnet de quelqu'un d'autre (avec sa clé)</div></div></div>
     </div>
     ${ESSAI ? '<button class="go danger" data-act="essai-quitter">Quitter le carnet d\'essai</button>' : '<button class="go danger" data-act="logout">Changer de clé d\'accès</button>'}`);
+}
+
+/* ================= SANTÉ DU CARNET (1.10, lecture seule) =================
+   Un coup d'œil pour savoir si tout va bien : versions, dernier échange réussi avec le script, saisies en attente,
+   copie hors connexion. Rien n'est modifié ici ; « Tester la connexion » fait une simple lecture (comme « Actualiser »). */
+const quand = t => { const d = new Date(t); return d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); };
+const ilya = t => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'à l\'instant' : m < 60 ? 'il y a ' + m + ' min' : m < 2880 ? 'il y a ' + Math.round(m / 60) + ' h' : 'il y a ' + Math.round(m / 1440) + ' jours'; };
+const heureOp = o => o.t || parseInt(String(o.uid || '').slice(0, 8), 36) || 0;   // saisies d'avant la 1.10 : l'heure est au début de l'identifiant
+function sante() {
+  const ok = LS.get('contactOk', 0), ko = LS.get('contactKO', null), q = (S.queue || []).filter(o => !o.facultatif);
+  const vieille = q.reduce((m, o) => Math.min(m, heureOp(o) || Date.now()), Date.now()), j = ms => ms / 864e5;
+  const pb = [], av = [];
+  if (!ok) pb.push('Aucun échange réussi avec le script sur ce téléphone.');
+  else if (j(Date.now() - ok) > 14) pb.push('Aucun échange réussi depuis plus de 14 jours.');
+  else if (j(Date.now() - ok) > 2) av.push('Dernier échange réussi ' + ilya(ok) + '.');
+  if (ko && ko.why === 'clé refusée' && ko.t > ok) pb.push('Le script a refusé la clé.');
+  else if (ko && ko.t > ok) av.push('Dernier essai raté (' + ko.why + ') ' + ilya(ko.t) + '.');
+  if (q.length && j(Date.now() - vieille) > 3) pb.push(q.length + ' saisie' + (q.length > 1 ? 's attendent' : ' attend') + ' depuis plus de 3 jours.');
+  else if (q.length) av.push(q.length + ' saisie' + (q.length > 1 ? 's attendent' : ' attend') + ' le réseau.');
+  return { niveau: pb.length ? 'rouge' : av.length ? 'orange' : 'vert', pb, av, ok, ko, q, vieille };
+}
+async function ouvrirSante(test) {
+  S.form = { mode: 'sante' };
+  const sv = (S.d && S.d.serveur) || {}, s = sante();
+  let cache = 'vérification…';
+  const rendreSante = () => { if (!S.form || S.form.mode !== 'sante') return; ouvrir(tete('Santé du carnet') + `
+    <div class="sante v-${s.niveau}"><span class="voyant v-${s.niveau}"></span><div><b>${{ vert: 'Tout va bien', orange: 'À surveiller', rouge: 'Quelque chose coince' }[s.niveau]}</b>
+      ${s.pb.concat(s.av).map(x => `<div class="desc">${esc(x)}</div>`).join('') || '<div class="desc">Le script répond, rien n\'attend le réseau.</div>'}</div></div>
+    <div class="kv">
+      <div>Appli</div><div class="mono">${esc(VERSION)}</div>
+      <div>Script</div><div class="mono">${esc(sv.version || '?')}</div>
+      <div>Dernier contact réussi</div><div>${s.ok ? quand(s.ok) + ' · ' + ilya(s.ok) : 'jamais sur ce téléphone'}</div>
+      ${s.ko && s.ko.t > s.ok ? `<div>Dernier essai raté</div><div>${quand(s.ko.t)} · ${esc(s.ko.why)}</div>` : ''}
+      <div>Saisies en attente</div><div>${s.q.length ? s.q.length + ' · la plus ancienne du ' + quand(s.vieille) : 'aucune : tout est enregistré'}</div>
+      <div>Hors connexion</div><div>${cache}</div>
+    </div>
+    <div id="santeTest"></div>
+    <button class="go" data-act="sante-test">🔌 Tester la connexion</button>
+    <button class="go sec2" data-act="gear">‹ Réglages</button>`); };
+  rendreSante();
+  try {
+    const noms = window.caches ? (await caches.keys()).filter(k => k.startsWith('carnet-t3-')) : [], ici = 'carnet-t3-' + VERSION;
+    const n = noms.includes(ici) ? (await (await caches.open(ici)).keys()).length : 0;
+    const actif = navigator.serviceWorker && navigator.serviceWorker.controller;
+    cache = n ? '✅ prêt (' + n + ' fichiers, version ' + esc(VERSION) + ')' + (actif ? '' : ' · actif au prochain lancement') : actif ? '⏳ copie en cours…' : '⚠️ pas encore prêt : rouvre l\'appli avec du réseau';
+  } catch (e) { cache = '⚠️ non disponible sur ce navigateur'; }
+  rendreSante();
+  if (test) testerConnexion();
+}
+async function testerConnexion() {
+  const box = () => $('#santeTest'); if (!box()) return;
+  box().innerHTML = '<div class="photo-busy"><span class="spin"></span>Je contacte le script…</div>';
+  const t0 = Date.now(); let msg;
+  try {
+    const r = await api('data'), s = ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',');
+    if (r.ok) {
+      msg = `✅ Le script répond en ${s} s · clé acceptée · script ${esc((r.data && r.data.serveur && r.data.serveur.version) || '?')}`;
+      if (!S.queue.length) { charger(r.data); rendre(true); }   // même chose qu'« Actualiser »
+      S.lastFetch = Date.now(); setSync('ok');
+    } else msg = r.error === 'CLE' ? '❌ Le script répond mais refuse la clé : Réglages › « Changer de clé d\'accès ».' : '❌ Le script répond avec une erreur : ' + esc(r.message || r.error);
+  } catch (e) { msg = navigator.onLine === false ? '📴 Pas de réseau sur le téléphone : les saisies attendent, rien n\'est perdu.' : '❌ Pas de réponse du script (' + esc(e && e.name === 'AbortError' ? 'délai de 30 s dépassé' : 'connexion impossible') + ').'; }
+  if (S.form && S.form.mode === 'sante') { await ouvrirSante(); const b = box(); if (b) b.innerHTML = `<div class="note">${msg}</div>`; }
 }
 
 /* 1.9.1 : modules par carnet. Le script peut dire lesquels il a (serveur.modules) ; sinon on ne devine que pour le carnet
@@ -2156,6 +2229,8 @@ document.addEventListener('click', ev => {
     case 'trophee': ouvrirTrophee(el.dataset.id); break;
     case 'aide': ouvrirAide(); break;
     case 'aide-r': ouvrirAide('reglages'); break;
+    case 'sante': ouvrirSante(); break;
+    case 'sante-test': testerConnexion(); break;
     case 'aff-prev': affNav(-1); break;
     case 'aff-next': affNav(1); break;
     case 'aff-photos': fermer(); S.tab = 'inventaire'; S.iPiece = el.dataset.p || null; S.iFiltre = 'photo'; rendre(); scrollTo(0, 0); break;
