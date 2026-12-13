@@ -1824,17 +1824,17 @@ function bilanCta() {
   if (!histo().some(h => h.date.slice(0, 4) === an)) return '';
   return `<button class="bil-cta" data-act="bilan"><span style="font-size:26px">🎉</span><span class="grow"><b>Ton bilan ${an}</b><br><small style="color:var(--light)">Passages, temps passé, tâche championne…</small></span><span>›</span></button>`;
 }
-function bilanAnnee(an) {
-  const auj = today(), H = histo().filter(h => h.date.slice(0, 4) === an && h.date <= auj);
+function bilanAnnee(an, fin) {   // fin : dernier jour compté (1.15 : même période l'an dernier)
+  const auj = fin || today(), H = histo().filter(h => h.date.slice(0, 4) === an && h.date <= auj);
   const T = el => S.d.entretien.find(t => t.element === el), compte = f => { const c = {}; H.forEach(h => { const k = f(h); if (k) c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0] || null; };
   const min = H.reduce((s, h) => s + (+h.duree > 0 ? +h.duree : 0), 0), avecDuree = H.filter(h => +h.duree > 0).length;
   const parMois = Array.from({ length: 12 }, (_, i) => H.filter(h => +h.date.slice(5, 7) === i + 1).length);
   // à l'heure : passage fait au plus tard 7 jours après la date prévue par le passage précédent
   let ok = 0, nb = 0;
-  S.d.entretien.filter(t => t.freq).forEach(t => { const ds = datesDe(t.element); for (let i = 1; i < ds.length; i++) if (ds[i].slice(0, 4) === an) { nb++; if (ds[i] <= addDays(plusFreq(ds[i - 1], t.freq), 7)) ok++; } });
+  S.d.entretien.filter(t => t.freq).forEach(t => { const ds = datesDe(t.element); for (let i = 1; i < ds.length; i++) if (ds[i].slice(0, 4) === an && ds[i] <= auj) { nb++; if (ds[i] <= addDays(plusFreq(ds[i - 1], t.freq), 7)) ok++; } });
   const premieres = new Set(H.map(h => h.element).filter(el => (datesDe(el)[0] || '').slice(0, 4) === an));
   const long = H.filter(h => +h.duree > 0).sort((a, b) => b.duree - a.duree)[0] || null;
-  const biens = mod('inventaire') ? (S.d.inventaire || []).filter(b => (b.date || '').slice(0, 4) === an) : [];
+  const biens = mod('inventaire') ? (S.d.inventaire || []).filter(b => (b.date || '').slice(0, 4) === an && b.date <= auj) : [];
   const sr = series();
   return { an, n: H.length, min, avecDuree, taches: new Set(H.map(h => h.element)).size, parMois, heure: nb ? Math.round(100 * ok / nb) : null, nbHeure: nb,
     zone: compte(h => h.zone || (T(h.element) || {}).zone), tache: compte(h => h.element), long, premieres: premieres.size,
@@ -1846,6 +1846,8 @@ function ouvrirBilan(an) {
   const B = bilanAnnee(an), ans = [...new Set(histo().map(h => h.date.slice(0, 4)))].filter(a => a <= today().slice(0, 4)).sort().slice(-4);
   S.form = { mode: 'bilan', an };
   const enCours = an === today().slice(0, 4) && today().slice(5) < '12-31';
+  const av = String(+an - 1), P = bilanAnnee(av, enCours ? av + today().slice(4) : av + '-12-31');   // 1.15 : l'an dernier, à la même date si l'année est en cours
+  S.form.P = P;
   const choix = ans.length > 1 ? `<div class="chips wrap" style="margin-bottom:8px">${ans.map(a => `<button class="chip ${a === an ? 'on' : ''}" data-act="bilan-an" data-v="${a}">${a}</button>`).join('')}</div>` : '';
   if (!B.n) { ouvrir(tete('🎉 Bilan ' + an) + choix + `<div class="empty">Aucun passage noté en ${an}. Note tes passages avec FAIT : le bilan se remplira tout seul.</div>`); return; }
   const mx = Math.max(...B.parMois, 1), unique = B.parMois.filter(v => v === mx).length === 1, MC = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
@@ -1864,13 +1866,34 @@ function ouvrirBilan(an) {
       <div class="ink" style="grid-column:1/-1"><div class="lab">Passages par mois</div><div class="sub">${unique ? 'Mois le plus actif : ' + MOIS[B.moisTop] + ' (' + mx + ')' : 'Un rythme régulier, sans mois record'}</div><div class="bil-bars" role="img" aria-label="Passages par mois : ${B.parMois.map((v, i) => MOIS[i] + ' ' + v).join(', ')}">${barres}</div></div>
       ${B.biens ? carte('Biens achetés', B.biens, e0(B.biensVal) + ' ajoutés à l\'inventaire') : ''}
     </div>
+    ${P.n ? `<div class="lbl">Par rapport à ${av}${enCours ? ' (à la même date)' : ''}</div><div class="kv">${[
+      ['Passages', ecart(B.n, P.n, ''), P.n],
+      ['Temps noté', ecart(B.min, P.min, 'min'), P.min ? fmtDuree(P.min) : '—'],
+      ['Tâches différentes', ecart(B.taches, P.taches, ''), P.taches],
+      B.heure != null && P.heure != null ? ['À l\'heure', ecart(B.heure, P.heure, 'pt'), P.heure + ' %'] : null,
+      mod('inventaire') && (B.biens || P.biens) ? ['Biens achetés', ecart(B.biens, P.biens, ''), P.biens] : null
+    ].filter(Boolean).map(([k, d, v]) => `<div>${k}</div><div>${d} <span class="muted" style="font-size:12px">(${av} : ${v})</span></div>`).join('')}</div>
+    <div class="note" style="margin-top:8px">${verdict(B, P, av)}</div>` : ''}
     <div class="note" style="margin-top:10px">${mot}${B.retard ? ` Il reste <b>${B.retard} tâche${B.retard > 1 ? 's' : ''} en retard</b> : de quoi bien démarrer l'année.` : ''}</div>
     <button class="go" data-act="bilan-partager">📤 Partager mon bilan</button>`);
+}
+function ecart(a, b, u) {   // « ▲ +3 », « ▼ −1 h 10 », « = pareil »
+  const d = (+a || 0) - (+b || 0); if (!d) return '= pareil';
+  const v = u === 'min' ? fmtDuree(Math.abs(d)) : u === 'pt' ? Math.abs(d) + ' pt' : Math.abs(d);
+  return `<b>${d > 0 ? '▲ +' : '▼ −'}${v}</b>`;
+}
+function verdict(B, P, av) {
+  const pct = P.n ? Math.round(100 * (B.n - P.n) / P.n) : 0, mieuxHeure = B.heure != null && P.heure != null && B.heure > P.heure;
+  if (B.n > P.n && mieuxHeure) return `📈 Plus de passages <b>et</b> plus à l'heure qu'en ${av} : ton meilleur cru !`;
+  if (B.n > P.n) return `📈 ${pct >= 10 ? pct + ' % de passages en plus' : 'Un peu plus de passages'} qu'en ${av}. Continue sur ta lancée.`;
+  if (mieuxHeure) return `⏱ Moins de passages qu'en ${av}, mais faits plus à l'heure : c'est l'essentiel.`;
+  if (B.n === P.n) return `↔️ Aussi régulier qu'en ${av} : constance, bravo.`;
+  return `📉 Un peu moins de passages qu'en ${av}. Pas grave : l'appli t'aide à rattraper, une tâche à la fois.`;
 }
 function partagerBilan() {
   const B = bilanAnnee(S.form.an);
   const t = `🎉 Mon bilan ${B.an} · ${nomCarnet()}\n🔧 ${B.n} passages d'entretien${B.min ? ' · ' + fmtDuree(B.min) : ''}\n🧹 ${B.taches} tâches différentes` +
-    (B.heure != null ? `\n⏱ ${B.heure} % à l'heure` : '') + (B.tache ? `\n🏆 Tâche championne : ${B.tache[0]} (${B.tache[1]} fois)` : '') + (B.zone ? `\n🏠 Pièce la plus soignée : ${B.zone[0]}` : '');
+    (B.heure != null ? `\n⏱ ${B.heure} % à l'heure` : '') + (S.form.P && S.form.P.n ? `\n📊 ${B.n - S.form.P.n >= 0 ? '+' : ''}${B.n - S.form.P.n} passages par rapport à ${+B.an - 1}` : '') + (B.tache ? `\n🏆 Tâche championne : ${B.tache[0]} (${B.tache[1]} fois)` : '') + (B.zone ? `\n🏠 Pièce la plus soignée : ${B.zone[0]}` : '');
   if (navigator.share) navigator.share({ title: 'Mon bilan ' + B.an, text: t }).catch(() => { });
   else if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Bilan copié : colle-le dans un message')).catch(() => toast('Partage impossible ici'));
   else toast('Partage impossible ici');
@@ -2213,7 +2236,7 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
     ['🚦 Les états', '<b>En retard</b> dès le lendemain de la date prévue · <b>Sous 30 jours</b> : à caler dans l\'agenda · <b>RAS</b> : rien à signaler · <b>Jamais faites</b> : à planifier une 1re fois.'],
     ['✉️ Le mail', 'Le matin où une tâche arrive à échéance, un mail part, <b>une seule fois</b> : jamais de relance. La tâche reste en retard dans l\'appli jusqu\'à « C\'est fait ».' + (sv2('mailsReglable') && !ESSAI ? ' Pas envie de mails ? Réglages › « Couper les mails » (et « Remettre les mails » pour revenir).' : '')],
     ['🔎 Chercher', 'En haut de la liste de l\'onglet Entretien : tape un mot (« filtre », « joint », un produit…). Les filtres (état, zone) s\'ajoutent à la recherche.'],
-    ['🎉 Bilan de l\'année', 'En décembre et en janvier, sur l\'accueil (et toute l\'année dans Trophées) : passages, temps passé, tâche championne, pièce la plus soignée, régularité, mois par mois. Calculé sur ton téléphone, à partager en un geste.'],
+    ['🎉 Bilan de l\'année', 'En décembre et en janvier, sur l\'accueil (et toute l\'année dans Trophées) : passages, temps passé, tâche championne, pièce la plus soignée, régularité, mois par mois, et la comparaison avec l\'an dernier (à la même date si l\'année n\'est pas finie). Calculé sur ton téléphone, à partager en un geste.'],
     ['📒 Historique', 'Tous les passages notés. Touche un passage pour corriger sa date ou sa durée, ou le supprimer (il faut toucher deux fois).'],
     peutAjouter() && ['＋ Nouvelle tâche', 'En bas de l\'onglet Entretien : « Ajouter une tâche » (zone, élément, ce qu\'il faut faire, fréquence). Elle arrive en « Jamais faite » ; note son premier passage avec FAIT. Pour la corriger : touche-la, « Modifier la tâche » (même son nom' + (aNotes() ? ', et « Mes notes » pour tes astuces ou références' : '') + (sv2('supprTout') ? ' ; « Supprimer cette tâche » en bas, deux appuis : ses passages déjà notés restent dans l\'historique).' : ' ; elle se supprime tant qu\'aucun passage n\'est noté).')],
     (sv2('zones') || peutAjouter()) && ['🏷 Personnaliser', 'Réglages › « Personnaliser le carnet » : renommer une zone' + (peutAjouter() ? ', retirer d\'un coup les tâches de départ qui ne te concernent pas' : '') + (sv2('plafondModifiable') && mod('inventaire') ? ', changer le plafond de l\'assurance' : '') + '.'],
