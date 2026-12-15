@@ -41,7 +41,7 @@ header{position:sticky;top:0;z-index:20;background:var(--enc);color:#fff;padding
 .htitle{flex:1;min-width:0}
 .htitle h1{margin:0;font-family:var(--t);font-weight:700;font-size:22px;letter-spacing:1px;line-height:1.1;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .htitle p{margin:2px 0 0;color:var(--yel);font-style:italic;font-size:12.5px}
-.ibtn{width:38px;height:38px;display:grid;place-items:center;border-radius:8px;position:relative;color:#fff}
+.ibtn{width:44px;height:44px;display:grid;place-items:center;border-radius:8px;position:relative;color:#fff}
 .ibtn:active{background:var(--ink2)}
 .dot{position:absolute;top:8px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--grn);box-shadow:0 0 0 2px var(--enc)}
 .dot.sync{background:var(--yel);animation:pulse 1s infinite}.dot.off{background:var(--red)}
@@ -55,7 +55,7 @@ main{padding:14px 14px 0}
 /* ---------- titres de section ---------- */
 .sec{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin:22px 0 10px;border-bottom:3px solid var(--yel);padding-bottom:4px}
 .sec h2{margin:0;font-family:var(--t);font-weight:700;font-size:17px;letter-spacing:.6px;text-transform:uppercase}
-.sec .lnk{font-family:var(--t);font-size:12px;letter-spacing:.8px;color:var(--muted);text-transform:uppercase;padding:4px 0}
+.sec .lnk{font-family:var(--t);font-size:12px;letter-spacing:.8px;color:var(--muted);text-transform:uppercase;padding:12px 0;margin:-8px 0}
 .sec:first-child{margin-top:4px}
 
 /* ---------- tampons d'état ---------- */
@@ -82,8 +82,6 @@ main{padding:14px 14px 0}
 .wide{grid-column:1/-1}
 .gauge{height:9px;background:#3A3E45;border-radius:2px;margin:8px 0 6px;overflow:hidden;position:relative}
 .gauge>i{display:block;height:100%;background:var(--yel)}
-.gauge.light{background:var(--paper2)}
-.gauge.light>i{background:var(--grn)}
 
 /* ---------- listes ---------- */
 .list{background:var(--paper);border:1px solid var(--rule);border-radius:4px;overflow:hidden}
@@ -127,7 +125,7 @@ main{padding:14px 14px 0}
 .go[disabled]{opacity:.5}
 .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btnrow .go{margin-top:8px;font-size:14px;padding:12px 8px}
-.mini{font-family:var(--t);font-size:12px;letter-spacing:.8px;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:4px;padding:6px 10px 5px;background:var(--paper);display:inline-flex;align-items:center;gap:6px}
+.mini{font-family:var(--t);font-size:12px;letter-spacing:.8px;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:4px;padding:6px 10px 5px;background:var(--paper);display:inline-flex;align-items:center;gap:6px;min-height:40px}
 .mini .i{width:16px;height:16px}
 .expbtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--paper);border:2px solid var(--ink);border-radius:4px;padding:10px 12px;margin:0 0 12px;box-shadow:3px 3px 0 var(--ink)}
 .expbtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
@@ -170,7 +168,7 @@ main{padding:14px 14px 0}
 /* ---------- barre du bas ---------- */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--enc);padding:6px 6px calc(8px + var(--safeB));display:flex;justify-content:space-around;align-items:flex-end;max-width:520px;margin:0 auto;border-top:4px solid var(--yel)}
 nav.tabs .tab[hidden]{display:flex;visibility:hidden;pointer-events:none}   /* 1.9.1 : garde sa place, le ✓ reste au milieu */
-.tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--light);font-family:var(--t);font-size:10px;letter-spacing:.4px;padding:4px 0}
+.tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--light);font-family:var(--t);font-size:11px;letter-spacing:.3px;padding:4px 0}
 .tab.on{color:var(--yel)}
 .plus{flex:none;width:58px;height:58px;border-radius:50%;background:var(--yel);color:var(--enc);display:grid;place-items:center;margin:-26px 6px 2px;box-shadow:0 0 0 5px var(--enc),0 4px 10px rgba(0,0,0,.35)}
 .plus .i{width:28px;height:28px;stroke-width:2.4}
@@ -250,8 +248,6 @@ html[data-theme="nuit"] .tag,html[data-theme="cine"] .tag{filter:saturate(.85) b
 .motiv{display:block;width:100%;text-align:left;background:var(--paper);border:2px solid var(--ink);border-radius:4px;box-shadow:3px 3px 0 var(--ink);overflow:hidden;margin:0 0 4px}
 .motiv:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 .aq{display:block;width:100%;height:auto}
-.aq .nage{animation:nage var(--d,14s) ease-in-out infinite;animation-delay:var(--dl,0s);transform-box:fill-box;transform-origin:center}
-@keyframes nage{0%{transform:translateX(0) scaleX(1)}46%{transform:translateX(var(--x,150px)) scaleX(1)}50%{transform:translateX(var(--x,150px)) scaleX(-1)}96%{transform:translateX(0) scaleX(-1)}100%{transform:translateX(0) scaleX(1)}}
 .aq .bulle{animation:bulle 3.2s linear infinite;animation-delay:var(--dl,0s)}
 @keyframes bulle{0%{transform:translateY(0);opacity:0}10%{opacity:.9}100%{transform:translateY(-92px);opacity:0}}
 .aq .algue{animation:algue 4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:bottom center}
@@ -285,12 +281,12 @@ html[data-theme="nuit"] .tag,html[data-theme="cine"] .tag{filter:saturate(.85) b
 .ticket .ic{font-size:22px;line-height:1}
 .ticket .n{font-family:var(--t);font-weight:700;font-size:13.5px;letter-spacing:.4px;text-transform:uppercase;line-height:1.15;margin-top:4px}
 .ticket .d{font-size:11.5px;color:var(--muted);line-height:1.25;margin-top:2px}
-.ticket .r{font-family:var(--m);font-size:10px;margin-top:5px;color:var(--muted)}
+.ticket .r{font-family:var(--m);font-size:11px;margin-top:5px;color:var(--muted)}
 .ticket .gauge{height:5px;margin-top:5px;background:var(--paper2)}
 .ticket.ok{background:var(--yel);border-color:var(--enc);color:var(--enc)}
 .ticket.ok .d,.ticket.ok .r{color:var(--enc);opacity:.75}
 .ticket.lock{opacity:.78}.ticket.lock .ic{filter:grayscale(1);opacity:.55}
-.ticket .adm{position:absolute;top:7px;right:9px;font-family:var(--m);font-size:8.5px;letter-spacing:1px;opacity:.6}
+.ticket .adm{position:absolute;top:7px;right:9px;font-family:var(--m);font-size:10px;letter-spacing:1px;opacity:.7}
 
 .themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .th{border:2px solid var(--ink);border-radius:4px;overflow:hidden;text-align:left;background:var(--paper);display:block;width:100%}
@@ -309,7 +305,7 @@ html[data-theme="nuit"] .tag,html[data-theme="cine"] .tag{filter:saturate(.85) b
 .marquee{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--enc);color:var(--yel);font-family:var(--t);font-weight:700;font-size:13px;letter-spacing:2.5px;padding:7px 10px 6px;
   border-bottom:4px dotted var(--yel);text-shadow:0 0 6px rgba(245,183,0,.55)}
 .marquee .nav{display:flex;align-items:center;gap:4px;letter-spacing:1px;font-size:12px;text-shadow:none}
-.marquee .nav button{color:var(--yel);font-size:20px;line-height:1;width:28px;height:24px;border-radius:3px}
+.marquee .nav button{color:var(--yel);font-size:20px;line-height:1;width:40px;height:36px;border-radius:3px}
 .marquee .nav button:active{background:rgba(255,255,255,.12)}
 .affiche .ecran{background:#111;line-height:0}
 .affiche.retard .ecran{box-shadow:inset 0 0 0 3px var(--red)}
@@ -351,13 +347,13 @@ html[data-theme="nuit"] .tag,html[data-theme="cine"] .tag{filter:saturate(.85) b
 .bil-bars i{display:block;width:100%;max-width:18px;background:var(--yel);border-radius:4px 4px 0 0;min-height:2px}
 .bil-bars i.vide{background:rgba(255,255,255,.18)}
 .bil-bars b{font-family:var(--m);font-size:10px;color:#fff;margin-bottom:2px}
-.bil-bars span{font-size:9.5px;color:var(--light);margin-top:3px;text-transform:uppercase}
+.bil-bars span{font-size:11px;color:var(--light);margin-top:3px;text-transform:uppercase}
 .bil-hero{background:var(--enc);color:#fff;border-radius:4px;padding:16px;text-align:center}
 .bil-hero .val{font-family:var(--t);font-weight:700;font-size:56px;line-height:1;color:var(--yel)}
 .bil-hero .sub{font-size:13px;color:var(--light);margin-top:4px}
 .bil-cta{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--enc);color:#fff;border:0;border-radius:4px;padding:12px 14px;margin:8px 0 4px;font:inherit}
 .bil-cta b{font-family:var(--t);letter-spacing:.5px;color:var(--yel);font-size:16px;text-transform:uppercase}
-.mreste{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(127,127,127,.35);font-size:13.5px;text-align:left}
+.mreste{margin-top:8px;padding:8px 10px 9px;border-top:1px dashed rgba(127,127,127,.35);font-size:13.5px;text-align:left}
 </style>
 </head>
 <body>
@@ -488,10 +484,6 @@ const ICON = {
   check: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   close: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   search: '<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
-  cam: '<svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
-  doc: '<svg class="i" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>',
-  folder: '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></svg>',
-  edit: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
   phone: '<svg class="i" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>',
   mail: '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg>',
   plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
@@ -529,13 +521,13 @@ function sauver() {
 
 /* ================= CALCULS ================= */
 function etatDe(t) {
-  if (!t.dernier) return 'À PLANIFIER';
+  if (!t.dernier || !t.prochain) return 'À PLANIFIER';   // 1.18 : sans fréquence, pas d'échéance (avant : « EN RETARD »)
   if (t.prochain < today()) return 'EN RETARD';
   if (t.prochain <= addDays(today(), 30)) return 'BIENTÔT';
   return 'RAS';
 }
 function recalc(t) { // recalcule une tâche à partir de l'historique local (comme les formules du fichier)
-  const h = S.d.historique.filter(x => x.element === t.element && !x.deleted);
+  const h = S.d.historique.filter(x => x.element === t.element && !x.deleted && x.date <= today());   // 1.18 : un passage daté dans le futur (tapé dans le fichier) ne compte pas, comme dans le fichier
   t.dernier = h.reduce((m, x) => x.date > m ? x.date : m, '');
   t.prochain = t.dernier && t.freq ? plusFreq(t.dernier, t.freq) : '';   // 1.8 : fréquence décimale (0,5 mois…) bien comptée
   t.jours = t.prochain ? diffJ(t.prochain, today()) : null;
@@ -614,9 +606,22 @@ function enfiler(op) {
   }
   if (op.op === 'call' && op.after && op.id && /-save$/.test(op.action)) {
     const q = S.queue.find((o, i) => !(i === 0 && S.busy) && !o.tente && o.op === 'call' && o.after === op.after && o.id === op.id && o.action === op.action);
-    if (q) { q.payload = op.payload; sauver(); pomper(); return; }
+    // 1.18 (chasse aux bugs, A2) : la ligne et l'« attendu » restent ceux de la 1re saisie (ce que le fichier porte encore)
+    if (q) { const avant = q.payload || {}; q.payload = Object.assign({}, op.payload, avant.row ? { row: avant.row } : {}, avant.attendu ? { attendu: avant.attendu } : {}); sauver(); pomper(); return; }
   }
   S.queue.push(op); sauver(); pomper();
+}
+/** 1.18 (chasse aux bugs, A4) : supprimer un élément neuf (sans ligne). Création jamais tentée : on l'annule. Création
+ *  en vol ou déjà tentée (réponse peut-être perdue) : on garde la création et on enfile la suppression, qui recevra la
+ *  ligne écrite (apresAppel) ; avant, l'élément revenait à la relecture. */
+function supprimerNeuf(after, x, action, attendu) {
+  const c = S.queue.find(o => o.op === 'call' && o.after === after && o.id === x.id && /-save$/.test(o.action || ''));
+  if (c && (c.tente || (S.queue[0] === c && S.busy))) {
+    S.queue = S.queue.filter((o, i) => o === c || (i === 0 && S.busy) || !(o.op === 'call' && o.after === after && o.id === x.id && !o.tente));
+    // contre-expertise 1.18 : le fichier porte ce que la création a écrit (pas un nom changé depuis)
+    const P = c.payload || {}, av = after === 'bien' && P.bien ? { objet: P.bien.objet } : after === 'contact' && P.contact ? { pourquoi: P.contact.pourquoi, nom: P.contact.nom } : after === 'conso' && P.conso ? { article: P.conso.article } : attendu;
+    enfiler({ op: 'call', action, after, id: x.id, payload: { attendu: av } });
+  } else retirerEnAttente(after, x.id);
 }
 /** 1.8 : un élément supprimé avant que sa création soit partie → on retire la création en attente (il ne réapparaît plus) */
 function retirerEnAttente(after, id) { S.queue = S.queue.filter((o, i) => (i === 0 && S.busy) || !(o.op === 'call' && o.after === after && o.id === id)); sauver(); }
@@ -624,7 +629,7 @@ function retirerEnAttente(after, id) { S.queue = S.queue.filter((o, i) => (i ===
 function decalerLignes(feuille, ligne) {
   const l = feuille === 'inv' ? S.d.inventaire : null; if (!l) return;
   l.forEach(x => { if (x.row && x.row > ligne) x.row--; });
-  S.queue.forEach(o => { if (o.op === 'call' && /^inv-/.test(o.action) && o.payload && o.payload.row > ligne) o.payload.row--; });
+  S.queue.forEach(o => { if (o.op === 'call' && (/^inv-/.test(o.action) || (o.after === 'bien' && /^(facmail-lier|notice-lien)$/.test(o.action))) && o.payload && o.payload.row > ligne) o.payload.row--; });   // 1.18 (A8) : notice et document reçu par mail suivent aussi
   if (S.facAttente && S.facAttente.size) facMaj(e => e.row > ligne && (e.row--, true));   // 1.10 (R1) : les factures en attente suivent
 }
 const ERREURS_PASSAGERES = ['SERVEUR', 'OCCUPE', 'VERROU'];
@@ -642,9 +647,14 @@ async function pomper() {
       const h = (S.d && S.d.historique.find(x => x.id === op.id)) || op.h;   // 1.10 : le passage voyage avec l'envoi (copie du carnet perdue = rien de perdu)
       if (!h || (h.deleted && !dejaTente)) res = { ok: true, skip: true };   // annulé après une tentative : on renvoie (même uid), puis on annule la ligne
       else {
-        res = await api('fait', { element: h.element, date: h.date, duree: h.duree }, op.uid);
+        // 1.18 (A3) : ce qui part est retenu dans l'envoi dès le 1er essai ; un renvoi (même uid) redemande exactement la même chose
+        if (!op.envoye) { op.envoye = { element: h.element, date: h.date, duree: h.duree }; sauver(); }
+        const envoye = op.envoye;
+        res = await api('fait', envoye, op.uid);
         if (res.ok) {
-          h.row = res.row; h.pending = false; h.srv = { date: h.date, element: h.element };
+          h.row = res.row; h.srv = { date: envoye.date, element: envoye.element };
+          h.pending = h.date !== envoye.date || h.duree !== envoye.duree;   // corrigé pendant l'envoi : la correction part ensuite
+          if (h.pending && !S.queue.some(o => o.op === 'maj' && o.id === h.id)) S.queue.push({ op: 'maj', id: h.id, uid: nouvelUid(), t: Date.now() });
           // annulé pendant l'envoi : on retire la ligne qui vient d'être écrite
           if (h.deleted) { S.queue.push({ op: 'annuler', row: res.row, attendu: h.srv, uid: nouvelUid() }); delete res.tache; }
         }
@@ -654,14 +664,26 @@ async function pomper() {
     } else if (op.op === 'maj') {
       const h = S.d.historique.find(x => x.id === op.id);
       if (!h || !h.row) res = { ok: true };
-      else { res = await api('passage-maj', { row: h.row, attendu: h.srv, date: h.date, duree: h.duree }, op.uid); if (res.ok) { h.srv = { date: h.date, element: h.element }; h.pending = false; } }
+      else {
+        // 1.18 (A3/A7) : la correction porte ses propres valeurs (une relecture du fichier ne les efface plus) et l'état
+        // du fichier attendu est retenu au 1er essai : un renvoi (même uid) redemande exactement la même chose
+        if (op.date === undefined) { op.date = h.date; op.duree = h.duree; }
+        if (!op.attendu) { op.attendu = h.srv; sauver(); }
+        const envoye = { row: h.row, attendu: op.attendu, date: op.date, duree: op.duree };
+        res = await api('passage-maj', envoye, op.uid);
+        if (res.ok) {
+          h.srv = { date: envoye.date, element: h.element };
+          S.queue.forEach(o => { if (o.op === 'annuler' && o.row === h.row && !o.tente) o.attendu = h.srv; });   // contre-expertise 1.18 : une annulation en attente vise la date corrigée
+          if (!S.queue.some(o => o !== op && o.op === 'maj' && o.id === h.id)) { h.date = envoye.date; h.duree = envoye.duree; h.pending = false; }   // une correction suivante attend : l'écran garde la dernière saisie
+        }
+      }
     } else {
       // 1.8 : la ligne est relue au moment de l'envoi (un élément créé hors ligne a pu recevoir sa ligne entre-temps)
       if (op.after && op.id && op.payload && !op.payload.row) {
         const liste = { bien: S.d.inventaire, contact: S.d.contacts, conso: S.d.consommables || [] }[op.after], o = liste && liste.find(x => x.id === op.id);
         if (o && o.row) { op.payload.row = o.row; if (!op.payload.attendu) { if (op.after === 'bien') op.payload.attendu = { objet: o.srvObjet || o.objet }; else if (o.srv) op.payload.attendu = o.srv; } }   // 1.10 (carnet-code) : l'attendu posé à la saisie = ce que le fichier porte
       }
-      if ((op.action === 'facmail-lier' || op.action === 'notice-lien') && op.after === 'bien') { const o = S.d.inventaire.find(x => x.id === op.id); if (o) { op.payload.row = op.payload.row || o.row; op.payload.attendu = { objet: o.srvObjet || o.objet }; } }   // 1.12 : nom du bien tel que le fichier le porte au moment de l'envoi
+      if ((op.action === 'facmail-lier' || op.action === 'notice-lien') && op.after === 'bien') { const o = S.d.inventaire.find(x => x.id === op.id); if (o) { op.payload.row = o.row || op.payload.row; op.payload.attendu = { objet: o.srvObjet || o.objet }; } }   // 1.12 : nom du bien tel que le fichier le porte au moment de l'envoi
       if (op.action === 'tache-maj' && !op.payload.row) { const t = S.d.entretien.find(x => x.id === op.id); op.payload.row = t && t.row; }   // 1.9.5 : ligne connue après la création
       res = await api(op.action, op.payload, op.uid);
       if (res.ok && op.after) apresAppel(op, res);
@@ -676,7 +698,9 @@ async function pomper() {
     op.essais = (op.essais || 0) + 1;
     // 1.10 (carnet-code) : une panne Google peut durer : la saisie est gardée 24 h (avant : retirée après ~80 s), essais espacés jusqu'à 5 min
     op.t0 = op.t0 || Date.now();
-    if (ERREURS_PASSAGERES.includes(res.error) && (op.essais < 5 || Date.now() - op.t0 < 864e5)) { sauver(); setSync('off'); setTimeout(pomper, Math.min(300000, 8000 * op.essais)); return; }   // 1.10 (carnet-code R2) : jamais retirée avant 5 essais
+    if (ERREURS_PASSAGERES.includes(res.error) && (op.essais < 5 || Date.now() - op.t0 < 864e5)) {
+      sauver(); setSync('off'); setTimeout(pomper, Math.min(300000, 8000 * op.essais)); return;
+    }   // 1.10 (carnet-code R2) : jamais retirée avant 5 essais
     // refus définitif : on ne retire QUE cette opération, les autres saisies continuent de partir
     S.queue.shift();
     if (op.op === 'fait') { const h = op.h || S.d.historique.find(x => x.id === op.id); if (h && !h.row) { S.d.historique = S.d.historique.filter(x => x !== h); S.d.entretien.forEach(recalc); } }
@@ -756,7 +780,7 @@ function banniere() {
 function listeContacts() {
   return `<div class="sec"><h2>Contacts</h2><button class="lnk" data-act="contact-new">+ Ajouter</button></div><div class="list">` +
     (S.d.contacts.length ? S.d.contacts.map(c => `<div class="item"><div class="grow tap" data-act="contact" data-id="${esc(c.id)}"><div class="ttl">${esc(c.nom || c.pourquoi)}</div><div class="desc">${esc(c.pourquoi)}${c.notes ? ' · ' + esc(c.notes) : ''}</div></div>
-      ${c.tel ? `<a class="mini" href="tel:${esc(c.tel.replace(/\s/g, ''))}">${ICON.phone}</a>` : ''}${c.mail ? `<a class="mini" href="mailto:${esc(c.mail)}">${ICON.mail}</a>` : ''}</div>`).join('') : '<div class="empty">Aucun contact</div>') + '</div>';
+      ${c.tel ? `<a class="mini" href="tel:${esc(String(c.tel).replace(/\s/g, ''))}">${ICON.phone}</a>` : ''}${c.mail ? `<a class="mini" href="mailto:${esc(c.mail)}">${ICON.mail}</a>` : ''}</div>`).join('') : '<div class="empty">Aucun contact</div>') + '</div>';
 }
 function vContacts() { return listeContacts() + (mod('consommables') ? '<button class="expbtn" data-act="conso" style="margin-top:14px"><span class="ic">🧴</span><span><b>Consommables</b><small>Les produits d\'entretien et ce qu\'il reste à racheter</small></span><span class="chev">›</span></button>' : ''); }
 function vBord() {
@@ -765,7 +789,7 @@ function vBord() {
   const ajour = E.length ? Math.round(100 * (E.length - ret) / E.length) : 100;
   const H = histo(), m0 = today().slice(0, 7), an = addDays(today(), -365);
   const ceMois = H.filter(h => h.date.slice(0, 7) === m0).length, sur12 = H.filter(h => h.date > an).length;
-  const val = valeurMobilier(), pf = S.d.plafond || (EST_T3 ? 28000 : 0), pct = pf ? Math.round(100 * val / pf) : 0;   // 1.9.3 : pas de plafond inventé hors T3
+  const val = valeurMobilier(), pf = sv2('plafondModifiable') ? (+S.d.plafond || 0) : (S.d.plafond || (EST_T3 ? 28000 : 0)), pct = pf ? Math.round(100 * val / pf) : 0, haut = pf && val / pf >= 0.95, moyen = pf && val / pf >= 0.9;   // 1.9.3 : pas de plafond inventé hors T3 ; 1.18 : plafond 0 = aucun suivi (comme l'Inventaire), seuils comme le script
   let h = (ESSAI ? `<div class="note" style="margin-bottom:10px">🧪 <b>Carnet d'essai</b> : données inventées, rien ne quitte ce téléphone. Note un passage, ajoute un bien, essaie tout.<div class="btnrow" style="margin-top:8px"><button class="mini" data-act="essai-zero">Recommencer l'essai</button><button class="mini" data-act="essai-quitter">Quitter l'essai</button></div></div>` : '') + carteAffiche() + carteMotivation() + bilanCta() + `<div class="sec"><h2>Où en est le carnet</h2></div>
   <div class="kpis">
     <button class="kpi k-red" data-act="etat" data-e="EN RETARD"><span class="lab">En retard</span><span class="val">${ret}</span><span class="sub">à faire maintenant</span></button>
@@ -777,7 +801,7 @@ function vBord() {
     <div class="ink"><div class="lab">Carnet à jour</div><div class="val">${ajour} %</div><div class="gauge"><i style="width:${ajour}%"></i></div><div class="sub">des tâches sans retard</div></div>
     <div class="ink"><div class="lab">Passages</div><div class="val">${ceMois} <span style="font-size:15px;font-weight:400">ce mois</span></div><div class="sub">${sur12} sur les 12 derniers mois</div></div>
     ${mod('inventaire') ? `<button class="ink wide" data-act="tab:inventaire" style="text-align:left"><div class="lab">Valeur du mobilier</div><div class="val">${e0(val)} ${pf ? `<span style="font-size:14px;font-weight:400;color:var(--light)">/ ${e0(pf)} assurés</span>` : ''}</div>
-      ${pf ? `<div class="gauge"><i style="width:${Math.min(pct, 100)}%;background:${pct >= 95 ? 'var(--red)' : pct >= 90 ? 'var(--ora)' : 'var(--yel)'}"></i></div><div class="sub">${pct} % du plafond ${AS_DE}${pct >= 95 ? ' · ⚠️ demande un relèvement du plafond' : pct >= 90 ? ' · pense à faire relever le plafond' : ''}</div>` : '<div class="sub">mobilier hors travaux</div>'}</button>` : ''}
+      ${pf ? `<div class="gauge"><i style="width:${Math.min(pct, 100)}%;background:${haut ? 'var(--red)' : moyen ? 'var(--ora)' : 'var(--yel)'}"></i></div><div class="sub">${pct} % du plafond ${AS_DE}${val > pf ? ' · ⚠️ plafond dépassé : demande un relèvement' : haut ? ' · ⚠️ demande un relèvement du plafond' : moyen ? ' · pense à faire relever le plafond' : ''}</div>` : '<div class="sub">mobilier hors travaux</div>'}</button>` : ''}
   </div>`;
   const prochains = E.filter(t => t.prochain).sort(ordreUrg).slice(0, 6);
   h += `<div class="sec"><h2>Prochains passages</h2><button class="lnk" data-act="tab:entretien">Tout voir ›</button></div><div class="list">`;
@@ -947,23 +971,29 @@ function vHisto() {
   const m0 = today().slice(0, 7);
   const ceMois = H.filter(h => h.date.slice(0, 7) === m0), min = ceMois.reduce((s, h) => s + (Number(h.duree) || 0), 0);
   let h = `<div class="inkcards" style="margin-top:0"><div class="ink"><div class="lab">Ce mois-ci</div><div class="val">${ceMois.length}</div><div class="sub">passages · ${min ? fmtDuree(min) : 'durée non notée'}</div></div>
-    <div class="ink"><div class="lab">Sur 12 mois</div><div class="val">${H.filter(x => x.date > addDays(today(), -365)).length}</div><div class="sub">lignes dans l'historique</div></div></div>`;
-  const zones = [...new Set(S.d.entretien.map(t => t.zone))];
+    <div class="ink"><div class="lab">Sur 12 mois</div><div class="val">${H.filter(x => x.date > addDays(today(), -365)).length}</div><div class="sub">passages notés</div></div></div>`;
+  const zoneH = x => zoneDe(x.element) || x.zone || '';   // 1.18 : les passages d'une tâche supprimée gardent leur zone
+  const zones = [...new Set(S.d.entretien.map(t => t.zone).concat(H.map(zoneH)).filter(Boolean))];
   h += `<div class="chips" style="margin-top:12px"><button class="chip ${!S.hZone ? 'on' : ''}" data-act="hzone" data-z="">Toutes</button>${zones.map(z => `<button class="chip ${S.hZone === z ? 'on' : ''}" data-act="hzone" data-z="${esc(z)}">${esc(z)}</button>`).join('')}</div>`;
-  const L = H.filter(x => !S.hZone || zoneDe(x.element) === S.hZone);
-  if (!L.length) return h + '<div class="list"><div class="empty">Aucun passage noté</div></div>';
+  const T = H.filter(x => !S.hZone || zoneH(x) === S.hZone);
+  if (!T.length) return h + '<div class="list"><div class="empty">Aucun passage noté</div></div>';
+  // 1.18 (performance, carnet de plusieurs années) : 12 derniers mois (au moins 60 passages) puis « plus anciens » ; un seul comptage par mois
+  const limite = addDays(today(), -365), L = S.hTout ? T : T.filter((x, i) => i < 60 || x.date > limite), parMois = {};
+  T.forEach(z => { const k = z.date.slice(0, 7); parMois[k] = (parMois[k] || 0) + 1; });
   let mois = '';
   L.forEach((x, i) => {
     const m = x.date.slice(0, 7);
     if (m !== mois) {
       if (mois) h += '</div>';
-      const d = dOf(x.date), nb = L.filter(z => z.date.slice(0, 7) === m).length;
+      const d = dOf(x.date), nb = parMois[m];
       h += `<div class="month"><span>${MOIS[d.getMonth()]} ${d.getFullYear()}</span><span>${nb} passage${nb > 1 ? 's' : ''}</span></div><div class="list">`; mois = m;
     }
     h += `<div class="item tap ${x.pending ? 'pending' : ''}" data-act="passage" data-id="${esc(x.id)}"><div class="mono" style="font-size:13px;font-weight:600;width:44px">${frCourt(x.date)}</div>
-      <div class="grow"><div class="ttl">${esc(x.element)}</div><div class="meta">${zoneTag(zoneDe(x.element) || x.zone)}${x.duree ? `<span class="mono">${esc(fmtDuree(x.duree))}</span>` : ''}${x.pending ? '<span>envoi…</span>' : ''}</div></div></div>`;
+      <div class="grow"><div class="ttl">${esc(x.element)}</div><div class="meta">${zoneTag(zoneH(x))}${x.duree ? `<span class="mono">${esc(fmtDuree(x.duree))}</span>` : ''}${x.pending ? '<span>envoi…</span>' : ''}</div></div></div>`;
   });
-  return h + '</div>';
+  h += '</div>';
+  if (L.length < T.length) h += `<button class="go sec2" style="margin-top:12px" data-act="h-tout">Voir les ${T.length - L.length} passages plus anciens</button>`;
+  return h;
 }
 const zoneDe = el => (S.d.entretien.find(t => t.element === el) || {}).zone || '';
 
@@ -972,8 +1002,8 @@ function vInventaire() {
   const I = S.d.inventaire, val = valeurMobilier(), pf = sv2('plafondModifiable') ? (+S.d.plafond || 0) : (S.d.plafond || (EST_T3 ? 28000 : 0)), pct = pf ? Math.round(100 * val / pf) : 0;
   const sansPhoto = I.filter(b => !b.photo).length, sansPrix = I.filter(b => !b.prix).length, star = I.filter(b => b.garantie > 2).length;
   let h = `<div class="ink" style="margin-bottom:12px"><div class="lab">Valeur du mobilier</div><div class="val">${e0(val)} ${pf ? `<span style="font-size:14px;font-weight:400;color:var(--light)">/ ${e0(pf)}</span>` : ''}</div>
-    ${pf ? `<div class="gauge"><i style="width:${Math.min(pct, 100)}%;background:${pct >= 95 ? 'var(--red)' : pct >= 90 ? 'var(--ora)' : 'var(--yel)'}"></i></div>` : ''}<div class="sub">${I.length} biens${pf ? ` · ${pct} % du plafond ${AS_DE}` : ''} · hors travaux</div></div>`;
-  if (pf && val / pf >= 0.95) h += `<div class="alerte rouge"><span>⚠️</span><span><b>Plafond ${AS_DE} presque atteint</b><br>Au-delà de ${e0(pf)}, la différence n'est pas remboursée en cas de sinistre : demande un relèvement du capital mobilier.</span></div>`;
+    ${pf ? `<div class="gauge"><i style="width:${Math.min(pct, 100)}%;background:${val / pf >= 0.95 ? 'var(--red)' : val / pf >= 0.9 ? 'var(--ora)' : 'var(--yel)'}"></i></div>` : ''}<div class="sub">${I.length} biens${pf ? ` · ${pct} % du plafond ${AS_DE}` : ''} · hors travaux</div></div>`;
+  if (pf && val / pf >= 0.95) h += `<div class="alerte rouge"><span>⚠️</span><span><b>Plafond ${AS_DE} ${val > pf ? 'dépassé' : 'presque atteint'}</b><br>Au-delà de ${e0(pf)}, la différence n'est pas remboursée en cas de sinistre : demande un relèvement du capital mobilier.</span></div>`;
   const fin30 = I.filter(b => b.finGarantie && b.finGarantie >= today() && b.finGarantie <= addDays(today(), 30)).sort((a, b) => a.finGarantie < b.finGarantie ? -1 : 1);
   fin30.forEach(b => h += `<button class="alerte" data-act="bien" data-id="${esc(b.id)}"><span>🛡</span><span><b>Garantie : fin le ${fr(b.finGarantie)}</b> (dans ${diffJ(b.finGarantie, today())} j)<br>${esc(b.objet)} · teste-le à fond avant la fin, un défaut constaté avant est pris en charge.</span></button>`);
   const FM = S.d.facturesMail || [];
@@ -1078,14 +1108,15 @@ function validerFait() {
   fermer();
   if (f.mode === 'maj') {
     const h = S.d.historique.find(x => x.id === f.id); if (!h) return;
-    h.date = f.date; h.duree = f.duree ? +f.duree : ''; h.pending = true; if (t) recalc(t); rendre(true);
-    toast('Passage modifié'); enfiler({ op: 'maj', id: h.id }); return;
+    h.date = f.date; h.duree = f.duree ? +f.duree : ''; h.pending = true; if (t) recalc(t);
+    enfiler({ op: 'maj', id: h.id, date: h.date, duree: h.duree }); rendre(true); toast('Passage modifié'); return;   // 1.18 : enfilé avant d'afficher (pied de page « en attente » juste)
   }
   const h = { id: uid(), date: f.date, element: f.el, zone: t.zone, duree: f.duree ? +f.duree : '', pending: true };
-  S.d.historique.push(h); recalc(t); t.pending = true; rendre(true); sauver();
+  S.d.historique.push(h); recalc(t); t.pending = true;
+  enfiler({ op: 'fait', id: h.id, h: Object.assign({}, h) });   // 1.18 : enfilé avant d'afficher (pied de page « en attente » juste)
+  rendre(true); sauver();
   setTimeout(() => { t.pending = false; }, 0);
   toast('✓ ' + f.el + ' · prochain le ' + fr(t.prochain), 'ANNULER', () => supprimerPassage(h));
-  enfiler({ op: 'fait', id: h.id, h: Object.assign({}, h) });
 }
 function supprimerPassage(h) {
   h.deleted = true; const t = S.d.entretien.find(x => x.element === h.element); if (t) recalc(t);
@@ -1239,10 +1270,11 @@ function enregistrerBien() {
   fermer(); rendre(true); toast(f.id ? 'Fiche mise à jour' : 'Bien ajouté à l\'inventaire');
 }
 function supprimerBien() {
-  const f = S.form; if (!f.arm) { lireBienForm(); f.arm = true; rendreBienEdit(); return; }
+  const f = S.form; if (!f.arm) { lireBienForm(); const sc = $('#sheet').scrollTop; f.arm = true; f.armAt = Date.now(); rendreBienEdit(); $('#sheet').scrollTop = sc; const c = $('[data-act="b-del"]'); if (c) c.scrollIntoView({ block: 'nearest' }); return; }   // 1.18 : la fenêtre ne remonte plus en haut
+  if (Date.now() - (f.armAt || 0) < 600) return;   // double appui trop rapide : ignoré
   const b = S.d.inventaire.find(x => x.id === f.id); fermer(); if (!b) return;
   S.d.inventaire = S.d.inventaire.filter(x => x !== b);
-  if (!b.row) retirerEnAttente('bien', b.id);
+  if (!b.row) supprimerNeuf('bien', b, 'inv-del', { objet: b.objet });
   if (S.facAttente.has(b.id)) { facTous().then(L => Promise.all((L || []).filter(e => e.id === b.id).map(e => facOter(e.uid)))).catch(() => {}).then(() => { S.facAttente.delete(b.id); S.facDocs.delete(b.id + '#1'); S.facDocs.delete(b.id + '#2'); rendre(true); }); }   // 1.10 (R1) : sa facture en attente part avec lui
   if (b.row) enfiler({ op: 'call', action: 'inv-del', payload: { row: b.row, attendu: { objet: b.srvObjet || b.objet } } });
   rendre(true); toast('Retiré de l\'inventaire');
@@ -1535,10 +1567,11 @@ function enregistrerContact() {
   fermer(); rendre(true); toast('Contact enregistré');
 }
 function supprimerContact() {
-  if (!S.form.arm) { S.form.arm = true; const b = document.querySelector('[data-act="c-del"]'); if (b) b.textContent = 'Toucher encore pour supprimer'; return; }   // 1.8 : confirmation
+  if (!S.form.arm) { S.form.arm = true; S.form.armAt = Date.now(); const b = document.querySelector('[data-act="c-del"]'); if (b) b.textContent = 'Toucher encore pour supprimer'; return; }   // 1.8 : confirmation
+  if (Date.now() - (S.form.armAt || 0) < 600) return;   // 1.18 : double appui trop rapide ignoré
   const c = S.d.contacts.find(x => x.id === S.form.id); fermer(); if (!c) return;
   S.d.contacts = S.d.contacts.filter(x => x !== c);
-  if (!c.row) retirerEnAttente('contact', c.id);
+  if (!c.row) supprimerNeuf('contact', c, 'contact-del', { pourquoi: c.pourquoi, nom: c.nom });
   if (c.row) enfiler({ op: 'call', action: 'contact-del', payload: { row: c.row, attendu: c.srv || { pourquoi: c.pourquoi, nom: c.nom } } });
   rendre(true); toast('Contact supprimé');
 }
@@ -1678,14 +1711,6 @@ const THEMES = [
   { id: 'retro', nom: 'Carnet rétro', ic: '📜', tr: 'mois', sw: ['#33302B', '#E2B44F', '#F8F1DE'], bd: 'repeating-linear-gradient(90deg,#B5402B 0 14px,#F8F1DE 14px 20px)' },
   { id: 'prestige', nom: 'Prestige', ic: '👑', tr: 'serie26', sw: ['#0E0E0E', '#D4AF37', '#FFFFFF'], bd: 'linear-gradient(90deg,#8C6B1F,#F2D27A 25%,#B8902F 50%,#F7E08F 75%,#8C6B1F)' }
 ];
-// un poisson par trophée gagné, dans l'ordre de la liste des trophées
-const POISSONS = [
-  ['Néon', '#3E8EF7', '#E8413C', 0], ['Guppy', '#F59E2E', '#5BC0EB', 0], ['Platy', '#F2632A', '#F2C14E', 0], ['Corydoras', '#C8B79A', '#6E6556', 0],
-  ['Scalaire', '#E9E4D4', '#2B2B2B', 1], ['Combattant', '#C2185B', '#3949AB', 0], ['Molly', '#2B2B2B', '#8E8E8E', 0], ['Gourami', '#5DADE2', '#F4D03F', 0],
-  ['Danio', '#F1E4B3', '#3C5A99', 0], ['Poisson-clown', '#FF7F2A', '#FFFFFF', 0], ['Tétra', '#E74C3C', '#F7DC6F', 0], ['Discus', '#E67E22', '#1ABC9C', 1],
-  ['Barbus', '#F4D03F', '#1C1C1C', 0], ['Ramirezi', '#F7DC6F', '#5DADE2', 1], ['Arlequin', '#F0A35E', '#2B2B2B', 0], ['Killi', '#3498DB', '#E74C3C', 0],
-  ['Ange doré', '#F5C542', '#FFF3C4', 1], ['Rasbora', '#F3A683', '#574B90', 0]
-];
 
 const jeu = () => { if (S.d && !S.d.jeu) S.d.jeu = {}; const j = (S.d && S.d.jeu) || {}; j.theme = j.theme || 'chantier'; j.vacances = j.vacances || []; j.gagnes = j.gagnes || []; j.dates = j.dates || {}; return j; };
 function sauverJeu() { if (S.d) { S.d.jeu = jeu(); sauver(); enfiler({ op: 'call', action: 'jeu-save', payload: { jeu: S.d.jeu }, facultatif: true }); } }
@@ -1760,7 +1785,7 @@ function mois(m) {
   const P = periodesRetard().filter(p => p.debut < b && p.fin > a);
   let ok = 0, n = 0;
   for (let d = a; d < b; d = addDays(d, 1)) { if (enVacances(d)) continue; n++; if (!P.some(p => p.debut <= d && d < p.fin)) ok++; }
-  return { m, ok, n, pct: n ? Math.round(100 * ok / n) : 100, fini: m2 <= auj, parfait: m2 <= auj && n > 0 && ok === n };
+  return { m, ok, n, pct: n ? Math.round(100 * ok / n) : 100, fini: m2 <= auj, parfait: m2 <= auj && a === m1 && n > 0 && ok === n };   // 1.18 : un mois entier dans le carnet
 }
 function moisListe(nb) {
   const out = []; let m = today().slice(0, 7);
@@ -1771,8 +1796,7 @@ function moisListe(nb) {
 /* 1.12 : ce qu'il reste à faire ce mois-ci, avec le temps habituel de chaque tâche (moyenne de ses 3 derniers passages chronométrés) */
 function resteMois() {
   const m = today().slice(0, 7), fin = edate(m + '-01', 1), H = histo();
-  const faites = new Set(H.filter(h => h.date.slice(0, 7) === m).map(h => h.element));
-  const R = S.d.entretien.filter(t => !faites.has(t.element) && t.prochain && t.prochain < fin);
+  const R = S.d.entretien.filter(t => t.prochain && t.prochain < fin);   // 1.18 : « prochain » tient déjà compte du dernier passage (juste aussi en semaines)
   let min = 0, sans = 0;
   R.forEach(t => {
     const D = H.filter(h => h.element === t.element && +h.duree > 0).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 3).map(h => +h.duree);
@@ -1783,7 +1807,7 @@ function resteMois() {
 function bilanMois() {
   const m = today().slice(0, 7), fin = edate(m + '-01', 1);
   const faites = new Set(histo().filter(h => h.date.slice(0, 7) === m).map(h => h.element).filter(el => S.d.entretien.some(t => t.element === el)));
-  const reste = S.d.entretien.filter(t => !faites.has(t.element) && t.prochain && t.prochain < fin).length;
+  const reste = S.d.entretien.filter(t => t.prochain && t.prochain < fin).length;   // 1.18 : une tâche hebdo faite ce mois-ci et déjà redue compte encore
   return { faites: faites.size, total: faites.size + reste };
 }
 // entretiens d'aquarium faits à l'heure d'affilée (les plus récents)
@@ -1806,7 +1830,7 @@ function trophees() {
   const T = [
     { id: 'chiffon', ic: '🧽', nom: 'Premier coup de chiffon', desc: 'Noter un premier passage', prog: [nb, 1] },
     { id: 'rode', ic: '🔧', nom: 'Rodé', desc: '10 passages notés', prog: [nb, 10] },
-    { id: 'ordre', ic: '✅', nom: 'Tout est en ordre', desc: 'Aucune tâche en retard', prog: [E.filter(t => t.etat !== 'EN RETARD').length, E.length] },
+    { id: 'ordre', ic: '✅', nom: 'Tout est en ordre', desc: 'Aucune tâche en retard', prog: [E.filter(t => t.etat !== 'EN RETARD' && t.dernier).length, E.length] },   // 1.18 : une tâche jamais faite ne compte pas comme « en ordre »
     { id: 'tour', ic: '🗺️', nom: 'Tour du propriétaire', desc: 'Chaque tâche du carnet faite au moins une fois', prog: [E.filter(t => t.dernier).length, E.length] },
     { id: 'pyro', ic: '♨️', nom: 'Pyromane', desc: 'Lancer une pyrolyse du four', prog: [H.some(h => /^four\b/i.test(h.element)) ? 1 : 0, 1] },
     { id: 'aqua', ic: '🐠', nom: 'Aquariophile', desc: "3 entretiens d'aquarium d'affilée faits à l'heure", prog: [suiteAquarium(), 3], si: EST_T3 },
@@ -1830,7 +1854,6 @@ function trophees() {
   T.forEach((t, i) => {
     t.ok = deja.has(t.id) || (t.prog[1] > 0 && t.prog[0] >= t.prog[1]);
     t.theme = THEMES.find(x => x.tr === t.id);
-    t.poisson = POISSONS[i % POISSONS.length];
   });
   return T;
 }
@@ -1839,44 +1862,17 @@ function verifierTrophees() {
   if (!S.d || !S.d.entretien) return;
   const j = jeu(), T = trophees(), neufs = T.filter(t => t.ok && !j.gagnes.includes(t.id));
   if (!neufs.length) return;
+  const tb = $('#toastB');   // 1.18 : un message avec « ANNULER » reste affiché, le trophée attend son tour
+  if ($('#toast').classList.contains('on') && tb && !tb.hidden && tb.textContent !== 'Voir') { clearTimeout(S.tropheeT); S.tropheeT = setTimeout(verifierTrophees, 6500); return; }
   const premiere = !LS.get('trophees-vus', false);
   j.gagnes = [...new Set(j.gagnes.concat(neufs.map(t => t.id)))];
   neufs.forEach(t => { if (!j.dates[t.id]) j.dates[t.id] = today(); });
   LS.set('trophees-vus', true); sauverJeu();
   const th = neufs.find(t => t.theme);
   if (premiere && neufs.length > 1) toast('🏆 ' + neufs.length + ' trophées déjà gagnés !', 'Voir', ouvrirTrophees);
-  else toast('🏆 ' + neufs[0].nom + (th ? ' · thème « ' + th.theme.nom + ' » débloqué' : ''), 'Voir', ouvrirTrophees);
+  else toast('🏆 ' + (neufs.length > 1 ? neufs.length + ' trophées gagnés' : neufs[0].nom) + (th ? ' · thème « ' + th.theme.nom + ' » débloqué' : ''), 'Voir', ouvrirTrophees);   // 1.18 : plus de nom d'un trophée avec le thème d'un autre
 }
 
-/* ---------- aquarium (accueil) ---------- */
-function svgPoisson(p, i, n) {
-  const [nom, c1, c2, haut] = p, y = 18 + ((i * 37) % 62), x0 = 14 + ((i * 53) % 90), dist = 150 + ((i * 29) % 70);
-  const d = 11 + ((i * 7) % 9), dl = -((i * 3.1) % 9).toFixed(1), s = haut ? 1.05 : 0.8 + ((i * 13) % 5) / 20;
-  const corps = haut
-    ? `<path d="M-9 0 Q-2 -14 9 0 Q-2 14 -9 0Z" fill="${c1}"/><path d="M-3 -9 L-1 9" stroke="${c2}" stroke-width="2"/><path d="M3 -8 L4 8" stroke="${c2}" stroke-width="1.6"/><path d="M-9 0 L-16 -7 L-15 7Z" fill="${c1}"/>`
-    : `<ellipse cx="0" cy="0" rx="10" ry="5.2" fill="${c1}"/><path d="M-3 -4.6 Q1 0 -3 4.6" stroke="${c2}" stroke-width="2.2" fill="none"/><path d="M-9 0 L-16 -5.5 L-16 5.5Z" fill="${c2}"/>`;
-  return `<g transform="translate(${x0} ${y}) scale(${s})"><g class="nage" style="--d:${d}s;--dl:${dl}s;--x:${dist}px"><title>${nom}</title>${corps}<circle cx="5.5" cy="-1.3" r="1.4" fill="#fff"/><circle cx="5.9" cy="-1.3" r=".7" fill="#111"/></g></g>`;
-}
-function aquariumHtml(T, ajour, filtreOk) {
-  const poissons = T.filter(t => t.ok).map(t => t.poisson);
-  const trouble = Math.max(0, Math.min(0.6, (100 - ajour) / 100 * 1.4));
-  const bulles = filtreOk ? [0, 1, 2, 3, 4].map(k => `<circle class="bulle" style="--dl:${(-k * 0.65).toFixed(2)}s" cx="${312 + (k % 2) * 5}" cy="106" r="${1.6 + (k % 3) * .7}" fill="rgba(255,255,255,.75)"/>`).join('') : '';
-  return `<svg class="aq" viewBox="0 0 340 122" role="img" aria-label="Aquarium : ${poissons.length} poissons, eau ${ajour} % claire">
-    <defs><linearGradient id="eau" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FD3E6"/><stop offset="1" stop-color="#1D6C8C"/></linearGradient></defs>
-    <rect width="340" height="122" fill="url(#eau)"/>
-    <path d="M0 6 Q30 2 60 6 T120 6 T180 6 T240 6 T300 6 T340 6" stroke="rgba(255,255,255,.45)" stroke-width="2" fill="none"/>
-    <path d="M0 108 Q60 100 120 106 T240 104 T340 106 V122 H0Z" fill="#E6D2A2"/><path d="M0 114 Q80 110 170 114 T340 113 V122 H0Z" fill="#D2BB86"/>
-    <g fill="#2F8F5B"><path class="algue" d="M28 110 C22 90 34 76 27 56 C36 74 32 92 36 110Z"/><path class="algue" style="animation-delay:-1.5s" d="M40 110 C38 96 48 86 44 70 C52 86 48 98 48 110Z" fill="#3FA86E"/>
-    <path class="algue" style="animation-delay:-2.4s" d="M250 108 C244 92 256 80 250 64 C260 80 256 94 260 108Z" fill="#46A86C"/></g>
-    <ellipse cx="190" cy="108" rx="16" ry="7" fill="#8C7B6B"/><ellipse cx="206" cy="110" rx="9" ry="4.5" fill="#A39280"/>
-    <rect x="304" y="58" width="22" height="50" rx="3" fill="${filtreOk ? '#2B2F36' : '#7A2B22'}"/><rect x="309" y="64" width="12" height="3" rx="1" fill="${filtreOk ? '#3FD0C9' : '#F07A3A'}"/>
-    ${bulles}
-    ${poissons.map((p, i) => svgPoisson(p, i, poissons.length)).join('')}
-    ${poissons.length ? '' : '<text x="170" y="62" text-anchor="middle" font-family="Roboto Condensed,Arial" font-size="12" fill="rgba(255,255,255,.85)">Gagne un trophée : un premier poisson arrive</text>'}
-    <rect width="340" height="122" fill="#6B5A1E" opacity="${trouble.toFixed(2)}"/>
-    ${filtreOk ? '' : '<text x="300" y="50" text-anchor="end" font-family="Roboto Condensed,Arial" font-size="11" font-weight="700" fill="#fff">💤 filtre en retard</text>'}
-  </svg>`;
-}
 /* ---------- 1.14 : bilan de l'année (calculé sur le téléphone, rien n'est envoyé) ---------- */
 const anneeBilan = () => { const d = today(); return +d.slice(5, 7) === 1 ? String(+d.slice(0, 4) - 1) : d.slice(0, 4); };   // en janvier : l'année qui vient de finir
 function bilanCta() {
@@ -1977,7 +1973,7 @@ function ouvrirTrophees() {
   const T = trophees(), sr = series(), j = jeu(), auj = today();
   const M = moisListe(12).map(m => ({ m, s: mois(m) }));
   const film = M.map(({ m, s }) => {
-    const nm = MOIS[+m.slice(5, 7) - 1].slice(0, 4).replace(/\.$/, '');
+    const nm = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'][+m.slice(5, 7) - 1];   // 1.18 : plus de « DÉCE »
     if (!s) return `<div class="frame vide"><span class="m">${nm}</span><span class="s">·</span></div>`;
     if (!s.fini) return `<div class="frame cours"><span class="m">${nm}</span><span class="s">${+s.pct || 0}%</span></div>`;
     return `<div class="frame ${s.parfait ? 'ok' : 'ko'}"><span class="m">${nm}</span><span class="s">${s.parfait ? '★' : (+s.pct || 0) + "%"}</span></div>`;
@@ -2016,7 +2012,9 @@ function ouvrirTrophees() {
 function ajouterVacances() {
   const d = $('#vac-d').value, f = $('#vac-f').value;
   if (!d || !f || f < d) { $('#vac-err').textContent = 'Indique un départ et un retour (retour après le départ)'; return; }
-  const j = jeu(); j.vacances = j.vacances.filter(v => !(v.debut <= f && d <= v.fin)).concat([{ debut: d, fin: f }]);
+  const j = jeu(), touche = j.vacances.filter(v => v.debut <= f && d <= v.fin);   // 1.18 : une période qui chevauche est fusionnée (avant : effacée)
+  const deb = touche.reduce((m, v) => v.debut < m ? v.debut : m, d), fin2 = touche.reduce((m, v) => v.fin > m ? v.fin : m, f);
+  j.vacances = j.vacances.filter(v => !touche.includes(v)).concat([{ debut: deb, fin: fin2 }]);
   sauverJeu(); ouvrirTrophees(); rendre(true); toast('🏖 Vacances notées : série en pause, pas de rappel');
 }
 function retirerVacances(debut) {
@@ -2075,17 +2073,19 @@ function enregistrerConso() {
   ouvrirConso(); rendre(true); toast('Consommable enregistré');
 }
 function supprimerConso() {
-  if (!S.form.arm) { S.form.arm = true; const b = $('#k-del'); if (b) b.textContent = 'Toucher encore pour supprimer'; return; }
+  if (!S.form.arm) { S.form.arm = true; S.form.armAt = Date.now(); const b = $('#k-del'); if (b) b.textContent = 'Toucher encore pour supprimer'; return; }
+  if (Date.now() - (S.form.armAt || 0) < 600) return;   // 1.18 : double appui trop rapide ignoré
   const c = conso().find(x => x.id === S.form.id); if (!c) return ouvrirConso();
   S.d.consommables = conso().filter(x => x !== c);
-  if (!c.row) retirerEnAttente('conso', c.id);
+  if (!c.row) supprimerNeuf('conso', c, 'conso-del', { article: c.article });
   if (c.row) enfiler({ op: 'call', action: 'conso-del', payload: { row: c.row, attendu: c.srv || { article: c.article } } });
   ouvrirConso(); rendre(true); toast('Consommable supprimé');
 }
 function basculerRachat(id) {
   const c = conso().find(x => x.id === id); if (!c) return;
   c.racheter = !c.racheter;
-  if (c.row) enfiler({ op: 'call', action: 'conso-racheter', payload: { row: c.row, attendu: c.srv || { article: c.article }, racheter: c.racheter } });
+  // 1.18 (A6) : consommable pas encore dans le fichier : l'envoi attend sa ligne (avant : perdu sans message)
+  enfiler(Object.assign({ op: 'call', action: 'conso-racheter', payload: { row: c.row || null, attendu: c.srv || { article: c.article }, racheter: c.racheter } }, c.row ? {} : { after: 'conso', id: c.id }));
   ouvrirConso(); rendre(true);
 }
 
@@ -2221,10 +2221,6 @@ const SCN = {
     <g class="tourne" style="--d:4s"><path d="M262 40 l20 20 M272 30 a10 10 0 1 0 0.1 0" stroke="#5D6670" stroke-width="6" fill="none" stroke-linecap="round"/></g>`
 };
 function sceneSvg(it) {
-  if (it.scene === 'aquarium') {
-    const E = S.d.entretien, ajour = E.length ? Math.round(100 * E.filter(t => t.etat !== 'EN RETARD').length / E.length) : 100;
-    return aquariumHtml(trophees(), ajour, it.niv !== 'retard');
-  }
   const f = SCN[it.scene] || SCN.outils;
   return `<svg class="aq sc ${it.niv === 'retard' ? 'retard' : ''}" viewBox="0 0 340 122" role="img" aria-label="${esc(it.titre)}">${f(it.niv === 'retard', it.ecran)}</svg>`;
 }
@@ -2589,8 +2585,8 @@ function sante() {
   else if (j(Date.now() - ok) > 2) av.push('Dernier échange réussi ' + ilya(ok) + '.');   // 1.10 (carnet-utilisateur) : ne pas ouvrir l'appli 15 jours est normal : orange, jamais rouge
   if (ko && ko.why === 'clé refusée' && ko.t > ok) pb.push('Le script a refusé la clé.');
   else if (ko && ko.t > ok) av.push('Dernier essai raté (' + ko.why + ') ' + ilya(ko.t) + '.');
-  const vm = Date.parse(((S.d && S.d.serveur) || {}).dernierPassage || '');
-  if (vm && j(Date.now() - vm) > 2 && !((S.d.serveur || {}).mailPause)) av.push('La vérification du matin (mail d\'échéance) n\'a pas tourné depuis ' + Math.floor(j(Date.now() - vm)) + ' jours.');
+  const vm = Date.parse(((S.d && S.d.serveur) || {}).dernierPassage || ''), lu = Date.parse(S.d && S.d.maj || '') || Date.now();   // 1.18 : comparé à l'heure de la copie lue
+  if (vm && j(lu - vm) > 2 && !((S.d.serveur || {}).mailPause)) av.push('La vérification du matin (mail d\'échéance) n\'a pas tourné depuis ' + Math.floor(j(lu - vm)) + ' jours.');
   const refus = LS.get('refus', []).filter(r => j(Date.now() - r.t) < 7), vu = LS.get('refusVu', 0), nonVus = refus.filter(r => r.t > vu);
   if (nonVus.length) pb.push(nonVus.length + ' saisie' + (nonVus.length > 1 ? 's refusées' : ' refusée') + ' par le fichier.');
   const nf = S.facAttente ? S.facAttente.size : 0;   // 1.10 : une facture en attente compte aussi
@@ -2822,10 +2818,11 @@ document.addEventListener('click', ev => {
     case 'fzone': S.fZone = el.dataset.z || null; rendre(true); break;
     case 'vue': S.vue = el.dataset.v; rendre(true); break;
     case 'hzone': S.hZone = el.dataset.z || null; rendre(true); break;
+    case 'h-tout': S.hTout = true; rendre(true); break;   // 1.18
     case 'f-date': S.form.date = el.dataset.d; rendreFait(); break;
     case 'f-duree': S.form.duree = el.dataset.v; S.form.libre = false; S.form.dureeTxt = null; rendreFait(); break;
     case 'f-ok': validerFait(); break;
-    case 'f-del': if (!S.form.arm) { S.form.arm = true; rendreFait(); } else { const h = S.d.historique.find(x => x.id === S.form.id); fermer(); if (h) supprimerPassage(h); } break;
+    case 'f-del': if (!S.form.arm) { const sc = $('#sheet').scrollTop; S.form.arm = true; S.form.armAt = Date.now(); rendreFait(); $('#sheet').scrollTop = sc; } else if (Date.now() - (S.form.armAt || 0) < 600) break; else { const h = S.d.historique.find(x => x.id === S.form.id); fermer(); if (h) supprimerPassage(h); } break;   // 1.18 : double appui trop rapide ignoré
     case 'passage': { const h = S.d.historique.find(x => x.id === el.dataset.id); if (h) ouvrirFait(h.element, h); break; }
     case 'ipiece': S.iPiece = el.dataset.p || null; rendre(true); break;
     case 'ifiltre': S.iFiltre = S.iFiltre === el.dataset.f ? null : el.dataset.f; rendre(true); break;
@@ -2953,12 +2950,46 @@ function idsLocaux() { // identifiants stables pour l'interface
   S.d.contacts.forEach(c => { if (!c.id) c.id = 'c' + c.row; if (!c.srv) c.srv = { pourquoi: c.pourquoi, nom: c.nom }; });
   (S.d.consommables || []).forEach(c => { if (!c.id) c.id = 'k' + c.row; if (!c.srv) c.srv = { article: c.article }; });
 }
+/* 1.18 (chasse aux bugs, A1) : les identifiants viennent du numéro de ligne et sont refaits à chaque relecture. Une fenêtre
+   ouverte (fiche d'un bien, tâche, passage, contact, consommable, jeu) est rattachée de nouveau à SON élément, retrouvé par
+   son nom dans le fichier ; introuvable ou en double : la fenêtre se ferme (jamais d'écriture sur l'élément d'à côté). */
+const LISTES_ID = ['entretien', 'historique', 'inventaire', 'contacts', 'consommables'];
+function cleElem(liste, x) {
+  if (liste === 'inventaire') return norm(x.srvObjet || x.objet);
+  if (liste === 'historique') { const v = x.srv || x; return v.date + '|' + norm(v.element); }
+  if (liste === 'contacts') { const v = x.srv || x; return norm(v.pourquoi) + '|' + norm(v.nom); }
+  if (liste === 'consommables') return norm((x.srv || x).article);
+  return norm(x.srvEl || x.element);
+}
+function formAvant() {
+  const f = S.form; if (!f || !S.d) return null;
+  const R = [];
+  ['id', 'edit'].forEach(champ => {
+    const id = f[champ]; if (!id || typeof id !== 'string') return;
+    for (const l of LISTES_ID) { const x = (S.d[l] || []).find(y => y.id === id); if (x) { R.push({ champ, l, id, cle: cleElem(l, x) }); break; } }
+  });
+  if (f.mode === 'jeu' && f.row) { const j = (S.d.jeux || []).find(x => x.row === f.row); if (j) R.push({ jeu: true, titre: norm(j.titre) }); }
+  return { f, R };
+}
+function formApres(A) {
+  if (!A || S.form !== A.f) return;
+  let perdu = false;
+  A.R.forEach(r => {
+    if (r.jeu) { const J = (S.d.jeux || []).filter(x => norm(x.titre) === r.titre); if (J.length === 1) A.f.row = J[0].row; else perdu = true; return; }
+    const L = S.d[r.l] || [];
+    const M = L.filter(y => cleElem(r.l, y) === r.cle);
+    if (M.length !== 1) { perdu = true; return; }   // contre-expertise 1.18 : deux éléments du même nom → on ne devine pas
+    if (M[0].id !== r.id) A.f[r.champ] = M[0].id;
+  });
+  if (perdu) { fermer(); toast('Le fichier a changé pendant que la fenêtre était ouverte : rouvre-la', 'OK'); }
+}
 const _charger = charger;
 charger = function (d) {
   // un réglage de trophées pas encore envoyé reste prioritaire sur celui du serveur
   const local = S.queue.some(o => o.action === 'jeu-save') && S.d && S.d.jeu;
+  const A = formAvant();
   _charger(d); if (local) S.d.jeu = local;
-  idsLocaux(); sauver(); appliquerTheme(jeu().theme);
+  idsLocaux(); formApres(A); sauver(); appliquerTheme(jeu().theme);
 };
 /* 1.8.5 : la page ne saute plus quand un bouton redessine l'écran (elle garde sa hauteur le temps du rendu) */
 ['click', 'change'].forEach(t => document.addEventListener(t, e => {

@@ -1,0 +1,7 @@
+{
+  "name": "carnet-tests",
+  "private": true,
+  "description": "Tests de l'appli avec un faux serveur (sh tests/tout.sh)",
+  "scripts": { "test": "sh tout.sh" },
+  "devDependencies": { "playwright": "1.63.0" }
+}

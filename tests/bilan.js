@@ -7,12 +7,13 @@ let ko = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ NON ') + m); i
   const serveur = { version: '2.3' };
   await installer(ctx, { serveur, reponse: q => {
     if (q.action !== 'data') return null;
-    const d = donnees({ serveur }), an = new Date().getFullYear();
+    const d = donnees({ serveur }), an = 2026;   // 1.18 : horloge fixée (le test passait seulement de novembre à fin décembre)
     d.historique = []; let r = 5;
     [['01-10', 'Hotte · filtre', 20], ['03-12', 'Hotte · filtre', 15], ['05-11', 'Hotte · filtre', 25], ['07-20', 'Hotte · filtre', 0], ['04-02', 'VMC bouches', 180], ['09-15', 'Joints douche', 30], ['11-02', 'VMC bouches', 20]]
       .forEach(([md, el, du]) => d.historique.push({ row: r++, date: an + '-' + md, element: el, zone: el === 'Hotte · filtre' ? 'Cuisine' : el === 'VMC bouches' ? 'Séjour' : 'Salle de bain', duree: du || '' }));
     [['02-10', 'Hotte · filtre', 10], ['06-01', 'VMC bouches', 30], ['12-30', 'Joints douche', 20]].forEach(([md, el, du]) => d.historique.push({ row: r++, date: (an - 1) + '-' + md, element: el, zone: 'Cuisine', duree: du }));   // 1.15 : l'an dernier (le 30/12 hors « même date »)
     return { ok: true, data: d }; } });
+  await ctx.clock.setFixedTime(new Date('2026-12-15T10:00:00'));
   await ctx.addInitScript(() => { localStorage.setItem('carnet.key', JSON.stringify('cle-test')); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(BASE); await p.waitForFunction(() => S.d && S.d.historique.length === 10); await p.waitForTimeout(300);

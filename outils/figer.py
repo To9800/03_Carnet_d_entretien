@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Fabrique une COPIE FIGÉE de l'appli pour un carnet remis à quelqu'un (règle : après la remise, plus aucune
-mise à jour). La copie vit dans fige/<dossier>/ et ne sera plus jamais modifiée une fois « definitif » à True.
+"""Fabrique « Mon carnet », la version commune de l'appli pour les personnes qui ont leur propre fichier Google
+(dépôt privé Mon_Carnet, servi par Cloudflare Pages sur https://mon-carnet-cs7.pages.dev/).
 
-    python3 outils/figer.py <nom>     → (re)fabrique une copie fige/<nom>/ (aucune pour l'instant)
-    python3 outils/figer.py commun ../mon_carnet → (re)fabrique la version commune dans le dépôt privé Mon_Carnet
-                                       (servi par Cloudflare Pages, comme Mon_Budget) : pas de carnet par défaut,
-                                       chacun colle le lien de SON carnet puis sa clé.
-    python3 outils/figer.py --verifier → échoue si une copie définitive a été modifiée
+    python3 outils/figer.py commun ../Mon_Carnet   → (re)fabrique la version commune dans le dépôt Mon_Carnet
+                                                     (pas de carnet par défaut : chacun colle le lien de SON carnet
+                                                     puis sa clé), puis pousser ce dépôt.
 
-Ce que la copie a de différent : son carnet par défaut (celui de la personne), ses données du téléphone à part
-(préfixe cf-<dossier>.), son propre hors connexion (cache carnet-fige-<dossier>-…), son propre nom d'appli.
-Aucun prénom ici (dépôt public) : les dossiers ont un nom neutre (t4…)."""
+Ce que la copie a de différent : ses données du téléphone à part (préfixe cf-commun.), son propre hors connexion
+(cache carnet-fige-commun-…), son propre nom d'appli, les réglages réservés au T3 cachés (FIGE dans index.html).
+Le code « fige/<nom> » (copies définitives dans ce dépôt) n'a plus d'usage depuis le 24/11/2026 ; il est gardé
+pour ne rien casser. Aucun prénom ici (dépôt public)."""
 import hashlib, json, os, re, shutil, sys
 
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -58,8 +57,8 @@ Servie par Cloudflare Pages depuis ce dépôt privé : https://mon-carnet-cs7.pa
 
 - Au premier lancement, l'appli demande le **lien de ton carnet** (reçu par message), puis ta **clé**. Ils restent sur ton téléphone.
 - **Tes données sont dans ton fichier Google**, jamais ici : ce dépôt ne contient que le programme.
-- Version **figée** (appli {version0}) : elle ne change pas toute seule. Fabriquée depuis l'appli du T3 par `outils/figer.py commun`
-  (dépôt 03_Carnet_d_entretien). Ne rien modifier ici à la main (fichier EMPREINTE).
+- Appli {version0}. Fabriquée depuis l'appli d'origine par `outils/figer.py commun ../Mon_Carnet` (dépôt 03_Carnet_d_entretien),
+  mise à jour seulement de cette façon : ne rien modifier ici à la main (fichier EMPREINTE).
 """)
     open(os.path.join(dest, "EMPREINTE"), "w").write(empreinte(dest) + "\n")
     version = re.search(r'app: "([^"]+)"', lire("version.js")).group(1)   # hors de la f-string : marche aussi avec Python < 3.12

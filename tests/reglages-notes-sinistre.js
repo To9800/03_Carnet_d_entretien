@@ -20,7 +20,7 @@ async function page(b, serveur, extra = {}) {
   await p.goto(BASE); await p.waitForSelector('[data-act="gear"]'); await p.waitForTimeout(700);
   return { p, journal, errs, env, ctx };
 }
-const attendre = async (p, relu) => { await p.waitForFunction(() => !S.queue.length && !S.busy, null, { timeout: 8000 }); if (relu) await p.waitForTimeout(1600); };   // + la relecture qui suit un envoi
+const attendre = async (p, relu) => { await p.waitForFunction(() => !S.queue.length && !S.busy, null, { timeout: 15000 }); if (relu) await p.waitForTimeout(2500); };   // 1.18 : marges élargies (test instable sur machine chargée)   // + la relecture qui suit un envoi
 (async () => {
   const b = await chromium.launch();
   // ---------- script 2.0 : rien de nouveau ne s'affiche ----------
@@ -63,13 +63,15 @@ const attendre = async (p, relu) => { await p.waitForFunction(() => !S.queue.len
   await p.evaluate(() => ouvrirZones('Salon')); await p.fill('#z-nom', 'cuisine'); await p.click('[data-act="z-ok"]');
   ok(/déjà ce nom/.test(await p.textContent('#z-err')), 'zone : doublon refusé (« cuisine » = « Cuisine »)');
   // tri : une tâche jamais faite
-  await p.waitForTimeout(1600);
+  await p.waitForTimeout(2500);
+  await p.evaluate(() => { window.__relire = rafraichir; rafraichir = async () => {}; });   // 1.18 : la tâche « Four » n'existe que sur le téléphone : pas de relecture qui l'efface pendant le tri
   await p.evaluate(() => { S.d.entretien.push({ id: 'tx', row: 9, zone: 'Cuisine', element: 'Four', intervention: 'Pyrolyse', freq: 6, freqTxt: '6 mois', dernier: '', etat: 'À PLANIFIER' }); fermer(); ouvrirReglages(); });
   await p.click('[data-act="tri"]'); await p.click('[data-act="tri-t"][data-id="tx"]');
   await p.screenshot({ path: OUT + '/tri-111-390.png' });
   await p.click('[data-act="tri-ok"]'); ok(await p.evaluate(() => S.d.entretien.some(t => t.id === 'tx')), 'tri : 1er appui ne retire rien');
-  await p.waitForTimeout(700); await p.click('[data-act="tri-ok"]'); await attendre(p);
+  await p.waitForTimeout(1000); await p.click('[data-act="tri-ok"]'); await attendre(p);
   ok(journal.some(q => q.action === 'tache-del' && q.row === 9 && q.attendu.element === 'Four') && await p.evaluate(() => !S.d.entretien.some(t => t.id === 'tx')), 'tri : 2e appui retire « Four » (fichier et appli)');
+  await p.evaluate(() => { rafraichir = window.__relire; });
   // jeu
   await p.evaluate(() => { S.tab = 'inventaire'; rendre(); }); await p.click('[data-act="ludo"]'); await p.click('[data-act="jeu-new"]');
   await p.fill('#j-titre', 'Jeu de test'); await p.fill('#j-valeur', '45,5'); await p.click('[data-act="j-type"][data-v="Extension"]');

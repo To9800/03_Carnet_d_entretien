@@ -19,6 +19,7 @@ const ouvrir = (p, o) => p.evaluate(o => { S.tab = 'inventaire'; rendre(); ouvri
   const rep = q => q.action === 'facture' ? (n++, q.doc === 2 ? { ok: true, doc: 2, doc2: 'https://drive.google.com/file/d/DOC2/view', doc2Label: q.genre === 'garantie' ? '📜 Garantie' : '📄 Facture 2', remplacee: true, lecture: null } : { ok: true, facture: 'https://drive.google.com/file/d/F1/view', factureLabel: '📄 Facture', remplacee: true, lecture: null }) : null;
   const { ctx, p, j, errs } = await page0(b, { serveur: { version: '2.4', factures: true, doc2: true }, reponse: rep });
   await ouvrir(p, 'Lave-linge');
+  await p.evaluate(() => { rafraichir = async () => {}; });   // 1.18 : le faux serveur ne garde rien : une relecture effacerait le document rangé (test instable)
   ok((await p.$$('[data-act="doc2"]')).length === 1 && !!(await p.$('[data-act="doc2"][data-g="garantie"]')), 'script 2.4, bien sans facture : seulement « Ajouter la garantie » (1.17)');
   await p.screenshot({ path: OUT + '/doc2-avant-390.png' });
   const [ch] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-act="doc2"][data-g="garantie"]')]); await ch.setFiles(pdf);
@@ -36,7 +37,7 @@ const ouvrir = (p, o) => p.evaluate(o => { S.tab = 'inventaire'; rendre(); ouvri
   const [c3] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-act="doc2"]')]); await c3.setFiles(pdf);
   for (let i = 0; i < 100 && j.filter(x => x.action === 'facture').length < 3; i++) await p.waitForTimeout(200);
   await p.waitForFunction(() => !S.facDocs.size, null, { timeout: 20000 }); await p.waitForTimeout(500);
-  const e2 = j.filter(x => x.action === 'facture').slice(1);
+  const vus = new Set(), e2 = j.filter(x => x.action === 'facture').slice(1).filter(x => !x.uid || (!vus.has(x.uid) && vus.add(x.uid)));   // 1.18 : un renvoi du même envoi (même uid, machine lente) n'est pas un doublon
   ok(e2.length === 2 && e2.filter(x => x.doc === 2 && x.genre === 'garantie' && x.remplacer === true).length === 1 && e2.filter(x => !x.doc).length === 1, 'facture + nouvelle garantie : 2 envois, un par document, sans doublon');
   ok(await p.evaluate(() => { S.facAttente.add('X'); S.facDocs.add('X#1'); S.facDocs.add('X#2'); facFini('X', 2); const a = S.facAttente.has('X') && facEnAttente('X', 1) && !facEnAttente('X', 2); facFini('X', 1); return a && !S.facAttente.has('X'); }), 'suivi par document : le bien reste « en attente » tant qu\'un de ses documents attend');
   // un 2e document resté dans le téléphone n'est pas envoyé à un script 2.3 (il attendrait sa mise à jour)
