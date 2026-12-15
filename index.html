@@ -648,10 +648,14 @@ function familleOp(o) {
  *  chez Google) passe derrière les saisies des AUTRES familles, avec toutes celles de sa famille (leur ordre est gardé).
  *  Rien n'est retiré : elle est réessayée ensuite. Faux si rien ne peut passer devant. */
 function laisserPasser(op) {
-  const f = familleOp(op); if (!f) return false;
-  const autres = S.queue.filter(o => familleOp(o) !== f);
-  if (!autres.length || autres.some(o => !familleOp(o) && !o.facultatif)) return false;
-  S.queue = autres.concat(S.queue.filter(o => familleOp(o) === f)); sauver(); return true;
+  const f = familleOp(op), facult = o => !familleOp(o) && o.facultatif;   // facultatives (thème, trophées) : toujours en dernier
+  if (!f) {   // une facultative refusée en boucle passe derrière les vraies saisies
+    if (!op.facultatif || S.queue.length < 2) return false;
+    S.queue = S.queue.filter(o => o !== op).concat([op]); sauver(); return true;
+  }
+  const vrais = S.queue.filter(o => familleOp(o) && familleOp(o) !== f);
+  if (!vrais.length || S.queue.some(o => !familleOp(o) && !o.facultatif)) return false;
+  S.queue = vrais.concat(S.queue.filter(o => familleOp(o) === f), S.queue.filter(facult)); sauver(); return true;
 }
 async function pomper() {
   if (S.busy || !S.d) return;   // 1.10 : sans copie du carnet (mémoire effacée), rafraichir relit d'abord puis relance la file
@@ -1068,9 +1072,13 @@ function fermer() { $('#veil').classList.remove('on'); $('#sheet').classList.rem
 /* 1.18 : fond gris, croix ou bouton retour sur un formulaire déjà rempli → « Abandonner la saisie ? » (avant : tout était perdu sans prévenir) */
 const FORMULAIRES = new Set(['bien-edit', 'conso-edit', 'contact', 'tache', 'jeu-new', 'fait', 'maj', 'plafond', 'zones', 'notice']);
 function fermerSiOk() {
-  if (S.sale && S.form && FORMULAIRES.has(S.form.mode) && !confirm('Abandonner la saisie ? Ce que tu as tapé ne sera pas enregistré.')) return false;
+  if (S.sale && S.form && FORMULAIRES.has(S.form.mode)) {
+    const t0 = Date.now(), ok = confirm('Abandonner la saisie ? Ce que tu as tapé ne sera pas enregistré.');
+    if (!ok && Date.now() - t0 > 50) return false;   // réponse trop rapide = boîte de dialogue bloquée par le navigateur : on ferme quand même
+  }
   fermer(); return true;
 }
+document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('#sheetIn .chip'); if (c && S.form && FORMULAIRES.has(S.form.mode)) S.sale = true; }, true);   // un choix au doigt compte aussi
 ['input', 'change'].forEach(t => document.addEventListener(t, e => { if (S.form && FORMULAIRES.has(S.form.mode) && e.target.closest && e.target.closest('#sheetIn')) S.sale = true; }, true));
 /* 1.11 : durée en minutes, affichée « 45 min », « 3 h », « 2 h 30 » ; saisie libre « 3h », « 2h30 », « 2:30 », « 150 » */
 const fmtDuree = m => { m = Math.round(+m); if (!(m > 0)) return ''; if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : ''); };
