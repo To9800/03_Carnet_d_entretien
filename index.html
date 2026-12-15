@@ -661,7 +661,7 @@ async function pomper() {
         const liste = { bien: S.d.inventaire, contact: S.d.contacts, conso: S.d.consommables || [] }[op.after], o = liste && liste.find(x => x.id === op.id);
         if (o && o.row) { op.payload.row = o.row; if (!op.payload.attendu) { if (op.after === 'bien') op.payload.attendu = { objet: o.srvObjet || o.objet }; else if (o.srv) op.payload.attendu = o.srv; } }   // 1.10 (carnet-code) : l'attendu posé à la saisie = ce que le fichier porte
       }
-      if (op.action === 'facmail-lier' && op.after === 'bien') { const o = S.d.inventaire.find(x => x.id === op.id); if (o) { op.payload.row = op.payload.row || o.row; op.payload.attendu = { objet: o.srvObjet || o.objet }; } }   // 1.12 : nom du bien tel que le fichier le porte au moment de l'envoi
+      if ((op.action === 'facmail-lier' || op.action === 'notice-lien') && op.after === 'bien') { const o = S.d.inventaire.find(x => x.id === op.id); if (o) { op.payload.row = op.payload.row || o.row; op.payload.attendu = { objet: o.srvObjet || o.objet }; } }   // 1.12 : nom du bien tel que le fichier le porte au moment de l'envoi
       if (op.action === 'tache-maj' && !op.payload.row) { const t = S.d.entretien.find(x => x.id === op.id); op.payload.row = t && t.row; }   // 1.9.5 : ligne connue après la création
       res = await api(op.action, op.payload, op.uid);
       if (res.ok && op.after) apresAppel(op, res);
@@ -708,6 +708,8 @@ function apresAppel(op, res) {
     if (ligne && S.facAttente.has(op.id)) facMaj(e => e.id === op.id && !e.row && (e.row = ligne));   // 1.10 (R1)
     if (b && res.bien && !suite) Object.assign(b, res.bien, { pending: false });
     if (b && op.action === 'facmail-lier' && res.facture) { b.facture = res.facture; b.factureLabel = res.factureLabel || '📄 Facture'; }
+    if (b && op.action === 'facmail-lier' && res.doc === 2 && res.doc2) { b.doc2 = res.doc2; b.doc2Label = res.doc2Label || '📜 Garantie'; }   // 1.17 : garantie reçue par mail
+    if (b && op.action === 'notice-lien' && res.notice && !suite) { b.notice = res.notice; if (res.noticeLabel) b.noticeLabel = res.noticeLabel; if (res.remplacee === false) toast('📘 Une notice était déjà dans le fichier : elle est gardée', 'OK'); }   // 1.17 : une notice déjà là (sans confirmation) reste
   }
   if (op.after === 'jeu') { const j = (S.d.jeux || []).find(x => x.row === op.row); if (j) j.pending = false; }
   if (op.after === 'jeuNeuf') {   // 1.11 : le jeu ajouté reçoit sa ligne (ou retrouve le jeu déjà présent dans le fichier)
@@ -975,14 +977,14 @@ function vInventaire() {
   const fin30 = I.filter(b => b.finGarantie && b.finGarantie >= today() && b.finGarantie <= addDays(today(), 30)).sort((a, b) => a.finGarantie < b.finGarantie ? -1 : 1);
   fin30.forEach(b => h += `<button class="alerte" data-act="bien" data-id="${esc(b.id)}"><span>🛡</span><span><b>Garantie : fin le ${fr(b.finGarantie)}</b> (dans ${diffJ(b.finGarantie, today())} j)<br>${esc(b.objet)} · teste-le à fond avant la fin, un défaut constaté avant est pris en charge.</span></button>`);
   const FM = S.d.facturesMail || [];
-  if (sv2('facturesMail') && FM.length) h += `<button class="expbtn" data-act="facmail"><span class="ic">📬</span><span><b>${FM.length} facture${FM.length > 1 ? 's' : ''} reçue${FM.length > 1 ? 's' : ''} par mail</b><small>À ranger sur le bon bien, ou à ignorer</small></span><span class="chev">›</span></button>`;
+  if (sv2('facturesMail') && FM.length) h += `<button class="expbtn" data-act="facmail"><span class="ic">📬</span><span><b>${FM.length} ${sv2('garantiesMail') && FM.some(x => x.genre === 'garantie') ? 'document' + (FM.length > 1 ? 's' : '') + ' reçu' + (FM.length > 1 ? 's' : '') : 'facture' + (FM.length > 1 ? 's' : '') + ' reçue' + (FM.length > 1 ? 's' : '')} par mail</b><small>À ranger sur le bon bien, ou à ignorer</small></span><span class="chev">›</span></button>`;
   if (EST_T3) h += `<button class="expbtn" data-act="export"><span class="ic">📄</span><span><b>Dossier pour l'assurance</b><small>PDF ou Word · fiches, photos et factures</small></span><span class="chev">›</span></button>`;
   const J = S.d.jeux || [];
   if (J.length || (sv2('jeuxAjout') && mod('jeux'))) h += `<button class="expbtn" data-act="ludo"><span class="ic">🎲</span><span><b>Ludothèque</b><small>${J.filter(j => j.assure).length} jeux et extensions assurés · ${e0(valeurLudo())}</small></span><span class="chev">›</span></button>`;
   h += `<div class="search">${ICON.search}<input id="iq" type="search" placeholder="Chercher un objet, une marque, un magasin…" value="${esc(S.iq)}"></div>`;
   const pieces = [...new Set(I.map(b => b.piece))].sort((a, b) => (S.d.listes.pieces.indexOf(a) + 99) % 99 - (S.d.listes.pieces.indexOf(b) + 99) % 99);
   h += `<div class="chips"><button class="chip ${!S.iPiece ? 'on' : ''}" data-act="ipiece" data-p="">Toutes</button>${pieces.map(p => `<button class="chip ${S.iPiece === p ? 'on' : ''}" data-act="ipiece" data-p="${esc(p)}">${esc(p)}<small>${I.filter(b => b.piece === p).length}</small></button>`).join('')}</div>`;
-  const F = [['maif', '🛡 Sélection ' + AS_NOM, I.filter(b => b.maif).length], ['photo', '📷 Sans photo', sansPhoto], ['prix', '€ Sans prix', sansPrix], ['facture', '📄 Sans facture', I.filter(b => !b.facture).length], ['couverte', '✓ Sous garantie', I.filter(sousGarantie).length], ['star', '★ Garantie +2 ans', star], ['garantie', 'Garantie à surveiller', I.filter(b => b.statut === 'EXPIRE BIENTÔT' || b.statut === 'EXPIRÉE').length]];
+  const F = [['maif', '🛡 Sélection ' + AS_NOM, I.filter(b => b.maif).length], ['photo', '📷 Sans photo', sansPhoto], ['prix', '€ Sans prix', sansPrix], ...(sv2('doc2') && I.filter(b => !b.facture).length === I.filter(b => !b.facture && !b.doc2 && b.categorie !== 'Travaux').length && S.iFiltre !== 'facture' ? [] : [['facture', '📄 Sans facture', I.filter(b => !b.facture).length]]), ...(sv2('doc2') ? [['papiers', '📎 Ni facture ni garantie (hors travaux)', I.filter(b => !b.facture && !b.doc2 && b.categorie !== 'Travaux').length]] : []), ['couverte', '✓ Sous garantie', I.filter(sousGarantie).length], ['star', '★ Garantie +2 ans', star], ['garantie', 'Garantie à surveiller', I.filter(b => b.statut === 'EXPIRE BIENTÔT' || b.statut === 'EXPIRÉE').length]];
   h += `<div class="chips">${F.map(([k, l, n]) => `<button class="chip ${S.iFiltre === k ? 'on' : ''}" data-act="ifiltre" data-f="${k}">${l}<small>${n}</small></button>`).join('')}</div>`;
   h += `<div class="rowline" style="justify-content:space-between;margin:6px 0 8px"><span class="muted" id="icount" style="font-size:12.5px"></span><button class="mini" data-act="bien-new">${ICON.plus}Ajouter un bien</button></div>`;
   h += `<div class="list" id="ilist">${listeBiens()}</div>`;
@@ -994,7 +996,7 @@ function biensFiltres() {
   const q = norm(S.iq);
   return S.d.inventaire.filter(b => (!S.iPiece || b.piece === S.iPiece)
     && (!q || norm([b.objet, b.marque, b.magasin, b.categorie, b.piece, b.remarque, b.serie].join(' ')).includes(q))
-    && (!S.iFiltre || (S.iFiltre === 'maif' ? b.maif : S.iFiltre === 'photo' ? !b.photo : S.iFiltre === 'prix' ? !b.prix : S.iFiltre === 'facture' ? !b.facture : S.iFiltre === 'couverte' ? sousGarantie(b) : S.iFiltre === 'star' ? b.garantie > 2 : (b.statut === 'EXPIRE BIENTÔT' || b.statut === 'EXPIRÉE'))));
+    && (!S.iFiltre || (S.iFiltre === 'maif' ? b.maif : S.iFiltre === 'photo' ? !b.photo : S.iFiltre === 'prix' ? !b.prix :  S.iFiltre === 'facture' ? !b.facture : S.iFiltre === 'papiers' ? !b.facture && !b.doc2 && b.categorie !== 'Travaux' : S.iFiltre === 'couverte' ? sousGarantie(b) : S.iFiltre === 'star' ? b.garantie > 2 : (b.statut === 'EXPIRE BIENTÔT' || b.statut === 'EXPIRÉE'))));
 }
 function listeBiens() {
   const L = biensFiltres();
@@ -1003,7 +1005,7 @@ function listeBiens() {
   return L.map(b => `<div class="item tap ${b.pending ? 'pending' : ''}" data-act="bien" data-id="${esc(b.id)}">
     <div class="grow"><div class="ttl">${esc(b.objet)}</div>${b.marque ? `<div class="desc">${esc(b.marque)}</div>` : ''}
     <div class="meta">${pieceTag(b.piece)}${b.maif ? `<span class="badge maif">${AS_NOM}</span>` : ''}${b.garantie > 2 ? `<span class="badge star">★ ${esc(b.garantie)} ans</span>` : ''}${b.statut && b.statut !== 'COUVERTE' ? gStamp(b.statut) : ''}
-    ${b.facture ? '<span class="badge">📄 facture</span>' : facEnAttente(b.id, 1) ? '<span class="badge">⏳ facture en attente</span>' : ''}${b.photo ? `<span class="badge">${esc(b.photoLabel || '📷 photo')}</span>` : '<span class="badge warn">sans photo</span>'}</div></div>
+    ${b.facture ? '<span class="badge">📄 facture</span>' : facEnAttente(b.id, 1) ? '<span class="badge">⏳ facture en attente</span>' : ''}${b.doc2 ? `<span class="badge">${/garantie/i.test(b.doc2Label || '') ? '📜 garantie' : '📎 2e doc'}</span>` : ''}${b.notice ? '<span class="badge">📘 notice</span>' : ''}${b.photo ? `<span class="badge">${esc(b.photoLabel || '📷 photo')}</span>` : '<span class="badge warn">sans photo</span>'}</div></div>
     <div class="when"><b>${b.prix ? e2(b.prix) : '<span class="badge warn">prix ?</span>'}</b>${b.date ? frCourt(b.date) + '/' + b.date.slice(2, 4) : ''}</div></div>`).join('');
 }
 
@@ -1127,11 +1129,12 @@ function ouvrirBien(id) {
     ${b.remarque ? `<div class="note">${esc(b.remarque)}</div>` : ''}
     ${estLotJeux(b) && (S.d.jeux || []).length ? `<button class="go sec2" data-act="ludo">🎲 Voir la ludothèque (${S.d.jeux.filter(j => j.assure).length})</button>` : ''}
     <div class="btnrow">
-      ${b.facture ? `<a class="go sec2" href="${hrefSur(b.facture)}" target="_blank" rel="noopener">${esc(b.factureLabel || '📄 Facture')}</a>` : facOk() ? '' : `<span class="go sec2" style="opacity:.45">Pas de facture</span>`}
+      ${facOk() ? '' : b.facture ? `<a class="go sec2" href="${hrefSur(b.facture)}" target="_blank" rel="noopener">${esc(b.factureLabel || '📄 Facture')}</a>` : `<span class="go sec2" style="opacity:.45">Pas de facture</span>`}
       ${b.photo ? `<a class="go sec2" href="${hrefSur(b.photo)}" target="_blank" rel="noopener">${esc(b.photoLabel || '📁 Photos')}</a>` : `<span class="go sec2" style="opacity:.45">Aucune photo</span>`}
     </div>
-    ${facOk() ? `<button class="go sec2" data-act="facture">${facEnAttente(b.id, 1) ? '⏳ Facture en attente d\'envoi' : b.facture ? '📄 Remplacer la facture' : '📄 Ajouter la facture'}</button>` : ''}
+    ${facOk() ? docLigne(b.facture, b.factureLabel || '📄 Facture', facEnAttente(b.id, 1) ? '⏳ Facture en attente d\'envoi' : '', '<button class="go sec2" data-act="facture">' + (b.facture ? 'Remplacer' : '📄 Ajouter la facture') + '</button>') : ''}
     ${facOk() && sv2('doc2') ? doc2Html(b) : ''}
+    ${facOk() && sv2('notice') ? docLigne(b.notice, b.noticeLabel || '📘 Notice', facEnAttente(b.id, 3) ? '⏳ Notice en attente d\'envoi' : '', '<button class="go sec2" data-act="notice">' + (b.notice ? 'Changer' : '📘 Ajouter la notice') + '</button>') : ''}
     ${lectureHtml(b)}
     <button class="go ${b.maif ? 'maifon' : 'sec2'}" data-act="maif" ${b.row ? '' : 'disabled'}>${b.maif ? '✓ Dans le dossier ' + AS_DE + ' (retirer)' : '🛡 Ajouter au dossier ' + AS_DE}</button>
     <div id="photoBox"></div>
@@ -1229,7 +1232,7 @@ function enregistrerBien() {
     S.d.inventaire.push(b);
     enfiler({ op: 'call', action: 'inv-save', payload: { bien: champs }, after: 'bien', id: b.id });
     if (f.facmail) {   // 1.12 : facture reçue par mail rangée sur ce bien neuf, juste après sa création
-      enfiler({ op: 'call', action: 'facmail-lier', payload: { id: f.facmail, remplacer: false }, after: 'bien', id: b.id });
+      enfiler({ op: 'call', action: 'facmail-lier', payload: Object.assign({ id: f.facmail, remplacer: false }, sv2('garantiesMail') ? { doc: f.facmailDoc === 2 ? 2 : 1, genre: f.facmailDoc === 2 ? 'garantie' : 'facture' } : {}), after: 'bien', id: b.id });
       S.d.facturesMail = (S.d.facturesMail || []).filter(y => y.id !== f.facmail);
     }
   }
@@ -1357,33 +1360,63 @@ const lireDataUrl = f => new Promise((ok, ko) => { const r = new FileReader(); r
 function noterRefus(quoi, pourquoi) { const R = LS.get('refus', []); R.unshift({ t: Date.now(), quoi, pourquoi }); LS.set('refus', R.slice(0, 20)); }
 function choisirFacture(doc, genre) {   // 1.16 : doc 2 = 2e document (garantie ou 2e facture), colonne P du fichier (script 2.4)
   const b = S.d.inventaire.find(x => x.id === (S.form || {}).id); if (!b) return;   // 1.10 : bien pas encore arrivé au fichier : la facture attend sa ligne
-  doc = doc === 2 ? 2 : 1;
-  if (facEnAttente(b.id, doc)) return toast(doc === 2 ? 'Le 2e document de ce bien attend déjà le réseau : il partira tout seul.' : 'Une facture de ce bien attend déjà le réseau : elle partira toute seule.');
-  const deja = doc === 2 ? b.doc2 : b.facture, lab = doc === 2 ? b.doc2Label : b.factureLabel;
-  if (deja && !confirm((doc === 2 ? 'Ce bien a déjà un 2e document (' : 'Ce bien a déjà une facture (') + (lab || 'lien') + ').\n\nLe remplacer par le nouveau ? L\'ancien reste dans le Drive' + (doc === 2 ? '.' : ' ou dans Gmail.'))) return;
+  doc = doc === 2 || doc === 3 ? doc : 1;
+  if (facEnAttente(b.id, doc)) return toast(doc === 3 ? 'La notice de ce bien attend déjà le réseau : elle partira toute seule.' : doc === 2 ? 'Le 2e document de ce bien attend déjà le réseau : il partira tout seul.' : 'Une facture de ce bien attend déjà le réseau : elle partira toute seule.');
+  const deja = doc === 3 ? b.notice : doc === 2 ? b.doc2 : b.facture, lab = doc === 3 ? b.noticeLabel : doc === 2 ? b.doc2Label : b.factureLabel;
+  if (deja && !confirm((doc === 3 ? 'Ce bien a déjà une notice (' : doc === 2 ? 'Ce bien a déjà un 2e document (' : 'Ce bien a déjà une facture (') + (lab || 'lien') + ').\n\nLa remplacer ? L\'ancien document reste dans le Drive' + (doc === 1 ? ' ou dans Gmail.' : '.'))) return;
   S.facPour = { id: b.id, remplacer: !!deja, doc, genre: genre === 'garantie' ? 'garantie' : 'facture' }; $('#facIn').value = ''; $('#facIn').click();
 }
+/* 1.17 : notice d'un bien : chercher sur le web (marque et modèle), joindre le PDF (4 Mo au plus) ou coller son lien */
+function ouvrirNotice(id) {
+  const b = S.d.inventaire.find(x => x.id === id); if (!b) return;
+  S.form = { mode: 'notice', id };
+  const q = ['notice', b.objet, b.marque, 'pdf'].filter(Boolean).join(' ');
+  ouvrir(tete('📘 Notice', esc(b.objet) + (b.marque ? ' · ' + esc(b.marque) : '')) + `
+    ${b.notice ? `<a class="go sec2" href="${hrefSur(b.notice)}" target="_blank" rel="noopener">${esc(b.noticeLabel || '📘 Notice')} (actuelle)</a>` : ''}
+    <div class="lbl">1. Trouver la notice</div>
+    <a class="go sec2" href="https://www.google.com/search?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">🔎 Chercher « ${esc(q)} »</a>
+    ${b.marque ? '' : '<p class="muted" style="font-size:12.5px;margin:6px 2px 0">Astuce : renseigne la marque et le modèle dans la fiche, la recherche sera plus précise.</p>'}
+    <div class="lbl">2. La ranger</div>
+    <button class="go" data-act="notice-pdf">📎 Joindre le PDF (4 Mo au plus)</button>
+    <input class="field" id="n-url" type="url" inputmode="url" placeholder="ou colle ici le lien de la notice (https://…)" style="margin-top:8px">
+    <button class="go sec2" data-act="notice-lien">🔗 Enregistrer ce lien</button>
+    <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px 0">Le PDF est rangé dans ton Drive. Une notice trop lourde : garde son lien (mais un lien peut disparaître avec les années ; le PDF, lui, reste dans ton Drive).</p>`);
+}
+function enregistrerNoticeLien() {
+  const b = S.d.inventaire.find(x => x.id === (S.form || {}).id), url = ($('#n-url') || {}).value ? $('#n-url').value.trim() : '';
+  if (!b) return;
+  if (!/^https?:\/\/[^\s"<>]{3,}$/i.test(url) || url.length > 500) return toast('Colle un lien qui commence par https://', 'OK');
+  if (b.notice && b.notice !== url && !confirm('Ce bien a déjà une notice.\n\nLa remplacer par ce lien ?')) return;
+  enfiler({ op: 'call', action: 'notice-lien', payload: { url, remplacer: !!b.notice }, after: 'bien', id: b.id });
+  b.notice = url; b.noticeLabel = '📘 Notice'; sauver(); toast('📘 Lien de la notice enregistré'); ouvrirBien(b.id); rendre(true);
+}
+/* 1.17 (relecture utilisateur) : une ligne par document : [ouvrir] [remplacer], ou un seul bouton pour l'ajouter */
+function docLigne(url, label, attente, bouton) {
+  if (attente) return `<button class="go sec2" disabled>${attente}</button>`;
+  return url ? `<div class="btnrow"><a class="go sec2" href="${hrefSur(url)}" target="_blank" rel="noopener">${esc(label)}</a>${bouton}</div>` : bouton;
+}
 function doc2Html(b) {   // 1.16 : 2e document du bien, en plus de la facture
+  const gar = !b.doc2 || /garantie/i.test(b.doc2Label || '');
+  if (b.doc2 || !b.facture) return docLigne(b.doc2, b.doc2Label || '📎 2e document', facEnAttente(b.id, 2) ? '⏳ 2e document en attente d\'envoi' : '', `<button class="go sec2" data-act="doc2" data-g="${gar ? 'garantie' : 'facture'}">${b.doc2 ? 'Remplacer' : '📜 Ajouter la garantie'}</button>`);
   if (facEnAttente(b.id, 2)) return '<button class="go sec2" disabled>⏳ 2e document en attente d\'envoi</button>';
-  const lien = b.doc2 ? `<a class="go sec2" href="${hrefSur(b.doc2)}" target="_blank" rel="noopener">${esc(b.doc2Label || '📎 2e document')}</a>` : '';
-  return `${lien}<div class="lbl" style="margin-top:6px">${b.doc2 ? 'Remplacer le 2e document' : 'Ajouter un 2e document'}</div><div class="btnrow"><button class="go sec2" data-act="doc2" data-g="facture">📄 2e facture</button><button class="go sec2" data-act="doc2" data-g="garantie">🛡 Garantie</button></div>`;
+  return `<div class="btnrow"><button class="go sec2" data-act="doc2" data-g="garantie">📜 Ajouter la garantie</button><button class="go sec2" data-act="doc2" data-g="facture">📄 2e facture</button></div>`;
 }
 async function ajouterFacture(file) {
   const p = S.facPour; S.facPour = null; const b = p && S.d.inventaire.find(x => x.id === p.id); if (!b || !file) return;
   let type, data;
   try {
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')) {
-      if (file.size > FAC_MAX) return toast('PDF trop lourd (' + mo(file.size) + ', plus de 4 Mo). Astuce : prends plutôt le ticket en photo.', 'OK');
+      if (file.size > FAC_MAX) return toast('PDF trop lourd (' + mo(file.size) + ', plus de 4 Mo). ' + (p && p.doc === 3 ? 'Astuce : colle plutôt le lien de la notice.' : 'Astuce : prends plutôt le ticket en photo.'), 'OK');
       type = 'application/pdf'; data = await lireDataUrl(file);
     } else if (/^image\//.test(file.type || '')) { type = 'image/jpeg'; data = await compresser(file, 2000, 0.85); }
     else return toast('Format non pris en charge : une photo ou un PDF.', 'OK');
   } catch (e) { return toast('Fichier illisible sur ce téléphone.', 'OK'); }
   if (data.length * 0.75 > FAC_MAX) return toast('Facture trop lourde (4 Mo au plus).', 'OK');
-  const e = { uid: nouvelUid(), t: Date.now(), id: b.id, row: b.row || null, sig: sigBien(b), objet: b.srvObjet || b.objet, type, data, remplacer: p.remplacer, doc: p.doc === 2 ? 2 : 1, genre: p.genre || 'facture' };   // 1.10 (carnet-code R1) : la ligne voyage avec la facture
+  const e = { uid: nouvelUid(), t: Date.now(), id: b.id, row: b.row || null, sig: sigBien(b), objet: b.srvObjet || b.objet, type, data, remplacer: p.remplacer, doc: p.doc === 2 || p.doc === 3 ? p.doc : 1, genre: p.genre || 'facture' };   // 1.10 (carnet-code R1) : la ligne voyage avec la facture
   try { await facMettre(e); } catch (err) { return toast('Impossible de garder la facture sur le téléphone : ' + ((err && err.message) || 'mémoire pleine'), 'OK'); }
-  const quoi = e.doc === 2 ? (e.genre === 'garantie' ? 'Garantie' : '2e facture') : 'Facture';
+  const quoi = nomDoc(e.doc, e.genre);
   S.facAttente.add(b.id); S.facDocs.add(b.id + '#' + e.doc); toast(navigator.onLine === false || !b.row ? '📄 ' + quoi + ' gardée · elle part dès que possible' : '📄 Envoi : ' + quoi.toLowerCase() + '…');
-  if (S.form && S.form.mode === 'bien' && S.form.id === b.id) ouvrirBien(b.id);
+  if (S.form && S.form.id === b.id && /^(bien|notice)$/.test(S.form.mode)) ouvrirBien(b.id);
   rendre(true); pomperFactures();
 }
 /* 1.10 (carnet-code R1) : à quel bien va cette facture ? Par sa ligne (gardée avec la facture, décalée comme les autres envois),
@@ -1408,22 +1441,29 @@ async function pomperFacturesUne() {
   let L; try { L = await facTous(); } catch (e) { return; }
   S.facAttente = new Set((L || []).map(x => x.id)); S.facDocs = new Set((L || []).map(x => x.id + '#' + (x.doc || 1))); if (!L || !L.length) return;
   if (S.queue.some(o => o.after === 'bien' || /^inv-/.test(o.action || ''))) return;   // 1.10 (R1) : les biens d'abord (lignes et noms à jour), la facture ensuite
-  const prets = L.filter(x => x.doc !== 2 || sv2('doc2'));   // 1.16 : un 2e document n'est envoyé qu'à un script qui sait le ranger (2.4), sinon il attend dans le téléphone
+  const prets = L.filter(x => x.doc === 3 ? sv2('notice') : x.doc !== 2 || sv2('doc2'));   // 1.16 : un 2e document n'est envoyé qu'à un script qui sait le ranger (2.4), sinon il attend dans le téléphone
   if (!prets.length) return;
-  const e = prets.sort((a, b) => a.t - b.t)[0], quoi = e.doc === 2 ? (e.genre === 'garantie' ? 'Garantie' : '2e facture') : 'Facture';
+  const e = prets.sort((a, b) => a.t - b.t)[0], quoi = nomDoc(e.doc, e.genre);
   const b = bienDeFacture(e);
   if (b === 'attendre') return;
   if (!b) { await facOter(e.uid).catch(() => {}); noterRefus(quoi + ' « ' + e.objet + ' »', 'bien introuvable (supprimé ou renommé ?)'); toast(quoi + ' non envoyée : le bien « ' + e.objet + ' » n\'existe plus', 'OK'); return true; }
   let res;
-  try { res = await api('facture', Object.assign({ row: b.row, attendu: { objet: b.srvObjet || b.objet }, type: e.type, fichier: e.data, remplacer: !!e.remplacer }, e.doc === 2 ? { doc: 2, genre: e.genre } : {}), e.uid, 90000); }
+  try { res = await api('facture', Object.assign({ row: b.row, attendu: { objet: b.srvObjet || b.objet }, type: e.type, fichier: e.data, remplacer: !!e.remplacer }, e.doc === 2 ? { doc: 2, genre: e.genre } : e.doc === 3 ? { doc: 3 } : {}), e.uid, 90000); }
   catch (err) { S.facCoupures = (S.facCoupures || 0) + 1; setTimeout(pomperFactures, Math.min(600000, 30000 * 2 ** (S.facCoupures - 1))); return; }   // réseau : la facture reste dans le téléphone ; 1.10 (R5) : délai qui double
   S.facCoupures = 0;
   if (res.ok) {
     await facOter(e.uid).catch(() => {});
+    if (e.doc === 3) {   // 1.17 : notice
+      if (res.doc !== 3) { noterRefus(quoi + ' « ' + e.objet + ' »', 'script trop ancien : vérifie la facture de ce bien'); toast('Notice : le script n\'est pas à jour, vérifie la facture de ce bien', 'OK'); S.lastFetch = 0; rafraichir(true); facFini(b.id, 3); rendre(true); return true; }
+      if (res.notice) { b.notice = res.notice; b.noticeLabel = res.noticeLabel || '📘 Notice'; }
+      sauver(); toast('📘 Notice rangée dans le Drive' + (res.remplacee === false ? ' (l\'ancien lien est gardé)' : ''));
+      facFini(b.id, 3); if (S.form && S.form.id === b.id && /^(bien|notice)$/.test(S.form.mode)) ouvrirBien(b.id);
+      rendre(true); return true;
+    }
     if (e.doc === 2) {   // 1.16 : 2e document
-      if (res.doc !== 2) { noterRefus(quoi + ' « ' + e.objet + ' »', 'script trop ancien : rien n\'a été rangé'); toast(quoi + ' non rangée : le script n\'est pas à jour', 'OK'); facFini(b.id, 2); rendre(true); return true; }
+      if (res.doc !== 2) { noterRefus(quoi + ' « ' + e.objet + ' »', 'script trop ancien : vérifie la facture de ce bien'); toast(quoi + ' : le script n\'est pas à jour, vérifie la facture de ce bien', 'OK'); S.lastFetch = 0; rafraichir(true); facFini(b.id, 2); rendre(true); return true; }
       if (res.doc2) { b.doc2 = res.doc2; if (res.doc2Label) b.doc2Label = res.doc2Label; }
-      sauver(); toast((e.genre === 'garantie' ? '🛡 Garantie' : '📄 2e facture') + ' rangée dans le Drive' + (res.remplacee === false ? ' (l\'ancien lien est gardé)' : ''));
+      sauver(); toast((e.genre === 'garantie' ? '📜 Garantie' : '📄 2e facture') + ' rangée dans le Drive' + (res.remplacee === false ? ' (l\'ancien lien est gardé)' : ''));
       facFini(b.id, 2); if (S.form && S.form.mode === 'bien' && S.form.id === b.id) ouvrirBien(b.id);
       rendre(true); return true;
     }
@@ -1443,6 +1483,7 @@ async function pomperFacturesUne() {
   await facOter(e.uid).catch(() => {}); noterRefus(quoi + ' « ' + e.objet + ' »', res.message || res.error || 'refusée');
   toast(quoi + ' non enregistrée : ' + (res.message || 'erreur'), 'OK'); facFini(b.id, e.doc); rendre(true); return true;
 }
+const nomDoc = (doc, genre) => doc === 3 ? 'Notice' : doc === 2 ? (genre === 'garantie' ? 'Garantie' : '2e facture') : 'Facture';   // 1.17
 function facFini(id, doc) { S.facDocs.delete(id + '#' + (doc || 1)); if (![...S.facDocs].some(k => k.startsWith(id + '#'))) S.facAttente.delete(id); }
 const facEnAttente = (id, doc) => S.facDocs.has(id + '#' + (doc || 1));
 /* valeurs lues sur la facture : proposées, jamais appliquées sans « Enregistrer » ; une valeur déjà saisie n'est remplacée que par « Utiliser » */
@@ -2256,7 +2297,8 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
     ['🚦 Les états', '<b>En retard</b> dès le lendemain de la date prévue · <b>Sous 30 jours</b> : à caler dans l\'agenda · <b>RAS</b> : rien à signaler · <b>Jamais faites</b> : à planifier une 1re fois.'],
     ['✉️ Le mail', 'Le matin où une tâche arrive à échéance, un mail part, <b>une seule fois</b> : jamais de relance. La tâche reste en retard dans l\'appli jusqu\'à « C\'est fait ».' + (sv2('mailsReglable') && !ESSAI ? ' Pas envie de mails ? Réglages › « Couper les mails » (et « Remettre les mails » pour revenir).' : '')],
     ['🔎 Chercher', 'En haut de la liste de l\'onglet Entretien : tape un mot (« filtre », « joint », un produit…). Les filtres (état, zone) s\'ajoutent à la recherche.'],
-    sv2('doc2') && ['📎 2e document d\'un bien', 'Sur la fiche d\'un bien, sous la facture : « 📄 2e facture » ou « 🛡 Garantie » range un deuxième document (certificat de garantie, extension, 2e facture…) dans le Drive, à côté de la facture. Il part aussi hors connexion et figure dans le dossier pour l\'assurance.'],
+    sv2('notice') && ['📘 Notice d\'un bien', 'Sur la fiche d\'un bien, « 📘 Notice » : une recherche toute prête (objet, marque, modèle) pour trouver le mode d\'emploi, puis joins le PDF (4 Mo au plus, rangé dans ton Drive) ou colle simplement son lien. Le badge « 📘 notice » apparaît dans la liste.'],
+    sv2('doc2') && ['📎 2e document d\'un bien', 'Sur la fiche d\'un bien, sous la facture : « 📄 2e facture » ou « 📜 Garantie » range un deuxième document (certificat de garantie, extension, 2e facture…) dans le Drive, à côté de la facture. Il part aussi hors connexion et figure dans le dossier pour l\'assurance. Dans la liste : badge « 📜 garantie » et filtre « Ni facture ni garantie » pour voir ce qu\'il reste à scanner.'],
     ['🎉 Bilan de l\'année', 'En décembre et en janvier, sur l\'accueil (et toute l\'année dans Trophées) : passages, temps passé, tâche championne, pièce la plus soignée, régularité, mois par mois, et la comparaison avec l\'an dernier (à la même date si l\'année n\'est pas finie). Calculé sur ton téléphone, à partager en un geste.'],
     ['📒 Historique', 'Tous les passages notés. Touche un passage pour corriger sa date ou sa durée, ou le supprimer (il faut toucher deux fois).'],
     peutAjouter() && ['＋ Nouvelle tâche', 'En bas de l\'onglet Entretien : « Ajouter une tâche » (zone, élément, ce qu\'il faut faire, fréquence). Elle arrive en « Jamais faite » ; note son premier passage avec FAIT. Pour la corriger : touche-la, « Modifier la tâche » (même son nom' + (aNotes() ? ', et « Mes notes » pour tes astuces ou références' : '') + (sv2('supprTout') ? ' ; « Supprimer cette tâche » en bas, deux appuis : ses passages déjà notés restent dans l\'historique).' : ' ; elle se supprime tant qu\'aucun passage n\'est noté).')],
@@ -2269,7 +2311,7 @@ function ouvrirAide(depuis) {   // 1.8.7 : mode d'emploi complet (avant : seulem
     (EST_T3 || (S.d && S.d.plafond)) && ['📊 Plafond ' + AS_DE, 'La jauge compare la valeur du mobilier (hors travaux) au plafond assuré. À 95 %, un mail te prévient d\'en demander le relèvement.'],
     EST_T3 && ['📄 Dossier assurance', 'Coche les biens importants (« Ajouter au dossier d\'assurance »), puis « Dossier pour l\'assurance » : un PDF et un Word avec fiches, photos et factures. Il se fabrique en arrière-plan, un mail arrive avec les liens. Dans le PDF, « Annexe 3 » renvoie à la facture : ouvre-le dans Chrome ou Firefox (la visionneuse de l\'appli Drive ignore ces liens).'],
     sv2('sinistre') && ['🚨 Sinistre', 'Dans « Dossier pour l\'assurance », choisis « 🚨 Sinistre » : nature, date, circonstances et biens touchés. Le dossier ne contient que ces biens, avec photos et factures, prêt à joindre à ta déclaration.'],
-    sv2('facturesMail') && ['📬 Factures par mail', 'Chaque matin, le carnet repère dans Gmail les factures en PDF des 45 derniers jours et les met de côté. Dans l\'Inventaire, « 📬 Factures reçues par mail » : range chacune sur son bien en deux touches, ou « Créer le bien » (prix, date et magasin déjà remplis). Pour en forcer une, donne-lui le libellé Gmail « facture-carnet ».'],
+    sv2('facturesMail') && ['📬 Factures par mail', 'Chaque matin, le carnet repère dans Gmail les factures en PDF des 45 derniers jours et les met de côté. Dans l\'Inventaire, « 📬 Factures reçues par mail » : range chacune sur son bien en deux touches, ou « Créer le bien » (prix, date et magasin déjà remplis). Pour en forcer une, donne-lui le libellé Gmail « facture-carnet » (« garantie-carnet » pour une garantie). Une garantie (certificat, extension) est reconnue à l\'objet du mail et rangée en 2e document du bien ; tu peux changer « facture / garantie » avant de ranger.'],
     sv2('jeuxAjout') && mod('jeux') && ['🎲 Ludothèque', 'Inventaire › Ludothèque › « ＋ Ajouter un jeu » : titre, type, valeur. Il compte aussitôt dans la valeur assurée.']
   ]);
   if (mod('contacts')) h += bloc('Les contacts', [['📇 Contacts', (mod('inventaire') ? 'Sur l\'accueil' : 'Dans l\'onglet Contacts') + ' : plombier, SAV, syndic… Les boutons appellent ou écrivent directement. Toucher un contact permet de le modifier ; le supprimer demande deux appuis.']]);
@@ -2438,48 +2480,54 @@ function enregistrerJeu() {
 function ouvrirFacMail() {
   S.form = S.form && S.form.mode === 'facmail' ? S.form : { mode: 'facmail', choix: null, q: '' };
   const f = S.form, FM = S.d.facturesMail || [];
-  let h = tete('📬 Factures reçues par mail', 'Trouvées dans Gmail. Range chacune sur son bien, ou ignore-la.');
+  let h = tete(sv2('garantiesMail') ? '📬 Factures et garanties reçues par mail' : '📬 Factures reçues par mail', 'Trouvées dans Gmail. Range chacune sur son bien, ou ignore-la.');
   if (!FM.length) h += '<div class="empty">Aucune facture en attente</div>';
   FM.forEach(x => {
     const lu = x.lu || {};
-    h += `<div class="list" style="margin-bottom:8px"><div class="item"><span>📄</span><div class="grow"><div class="ttl">${esc(x.sujet || x.nom || 'Facture')}</div>
+    const g = genreFm(x);
+    h += `<div class="list" style="margin-bottom:8px"><div class="item"><span>${g === 'garantie' ? '📜' : '📄'}</span><div class="grow"><div class="ttl">${esc(x.sujet || x.nom || 'Facture')}</div>
       <div class="desc">${esc(String(x.de || '').replace(/<[^>]*>?/g, '').trim())}${x.date ? ' · ' + fr(x.date) : ''}${lu.prix ? ' · <b>' + e2(lu.prix) + '</b>' : ''}${lu.magasin ? ' · ' + esc(lu.magasin) : ''}</div>
-      ${f.choix === x.id ? `<div class="lbl">Ranger sur quel bien ?</div><input class="field" id="fm-q" type="search" placeholder="Chercher un bien…" value="${esc(f.q)}"><div class="list" id="fm-biens" style="max-height:260px;overflow:auto">${listeBiensFm(f.q)}</div><button class="go sec2" data-act="fm-creer" style="margin-top:6px">＋ Aucun ne correspond : créer le bien</button>` : ''}
+      ${f.choix === x.id ? `${sv2('garantiesMail') ? `<div class="lbl">Ranger comme</div><div class="chips"><button class="chip ${g !== 'garantie' ? 'on' : ''}" style="min-height:44px" data-act="fm-genre" data-g="facture">📄 Facture</button><button class="chip ${g === 'garantie' ? 'on' : ''}" style="min-height:44px" data-act="fm-genre" data-g="garantie">📜 Garantie</button></div>` : ''}<div class="lbl">Ranger sur quel bien ?</div><input class="field" id="fm-q" type="search" placeholder="Chercher un bien…" value="${esc(f.q)}"><div class="list" id="fm-biens" style="max-height:260px;overflow:auto">${listeBiensFm(f.q)}</div><button class="go sec2" data-act="fm-creer" style="margin-top:6px">＋ Aucun ne correspond : créer le bien</button>` : ''}
       <div class="btnrow" style="margin-top:6px"><a class="go sec2" href="${hrefSur(x.fichier)}" target="_blank" rel="noopener">Voir</a>${f.choix === x.id ? '<button class="go sec2" data-act="fm-annuler">Annuler</button>' : `<button class="go" data-act="fm-choisir" data-id="${esc(x.id)}">Ranger</button><button class="go sec2 ${f.ign === x.id ? 'danger' : ''}" data-act="fm-ignorer" data-id="${esc(x.id)}">${f.ign === x.id ? 'Oui, ignorer' : 'Ignorer'}</button>`}</div>
       </div></div></div>`;
   });
   h += `<button class="go sec2" data-act="fm-scan" ${f.scan ? 'disabled' : ''}>${f.scan ? 'Recherche dans Gmail…' : '🔎 Chercher maintenant dans Gmail'}</button>
-    <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px">Chaque matin, le carnet regarde les mails des 45 derniers jours avec une facture en PDF. Pour en forcer une, mets-lui le libellé Gmail « facture-carnet ». « Ignorer » met la copie du Drive à la corbeille, le mail reste dans Gmail.</p>`;
+    <p class="muted" style="font-size:12.5px;font-style:italic;margin:8px 2px">Chaque matin, le carnet regarde les mails des 45 derniers jours avec une facture en PDF. Pour en forcer une, mets-lui le libellé Gmail « facture-carnet »${sv2('garantiesMail') ? ' (« garantie-carnet » pour une garantie : elle est rangée en 2e document du bien)' : ''}. « Ignorer » met la copie du Drive à la corbeille, le mail reste dans Gmail.</p>`;
   const sc = $('#sheet').scrollTop; ouvrir(h); if (S.form.garde) $('#sheet').scrollTop = sc; S.form.garde = false;
   const q = $('#fm-q'); if (q) q.addEventListener('input', () => { f.q = q.value; $('#fm-biens').innerHTML = listeBiensFm(q.value); });
 }
+// 1.17 : facture ou garantie ? Deviné par le script (objet du mail), modifiable avant de ranger
+const genreFm = x => (S.form && S.form.genres && S.form.genres[x.id]) || (sv2('garantiesMail') && x.genre === 'garantie' ? 'garantie' : 'facture');
 function listeBiensFm(q) {
   const n = norm(q || ''), B = S.d.inventaire.filter(b => b.row && !b.pending && (!n || norm([b.objet, b.marque, b.piece, b.magasin].join(' ')).includes(n)));
   if (!B.length) return '<div class="empty">Aucun bien</div>';
-  return B.slice(0, 60).map(b => `<div class="item tap" data-act="fm-lier" data-id="${esc(b.id)}"><div class="grow"><div class="ttl">${esc(b.objet)}</div><div class="desc">${esc(b.piece || '')}${b.facture ? ' · a déjà une facture' : ''}</div></div></div>`).join('');
+  return B.slice(0, 60).map(b => `<div class="item tap" data-act="fm-lier" data-id="${esc(b.id)}"><div class="grow"><div class="ttl">${esc(b.objet)}</div><div class="desc">${esc(b.piece || '')}${fmGarantie() ? (b.doc2 ? ' · a déjà un 2e document' : '') : b.facture ? ' · a déjà une facture' : ''}</div></div></div>`).join('');
 }
 /* 1.12 : la facture ne correspond à aucun bien : fiche neuve préremplie (prix, date, magasin lus), puis la facture
    est rangée dessus dès que le bien a sa ligne dans le fichier (même file d'attente, dans l'ordre, sans réseau aussi) */
+function fmGarantie() { const x = (S.d.facturesMail || []).find(y => y.id === (S.form || {}).choix); return !!x && genreFm(x) === 'garantie'; }
 function creerBienFacMail() {
   const x = (S.d.facturesMail || []).find(y => y.id === S.form.choix); if (!x) return;
   const lu = x.lu || {};
   ouvrirBienEdit(null);
+  const gar = genreFm(x) === 'garantie';
   Object.assign(S.form.v, { objet: '', magasin: lu.magasin || '', date: lu.date || '', prix: lu.prix || '' });
-  S.form.facmail = x.id; rendreBienEdit();
+  S.form.facmail = x.id; S.form.facmailDoc = gar ? 2 : 1; rendreBienEdit();
   setTimeout(() => { const e = $('#b-objet'); if (e) e.focus(); }, 50);
 }
 async function lierFacMail(bienId, remplacer) {
   const f = S.form, x = (S.d.facturesMail || []).find(y => y.id === f.choix), b = S.d.inventaire.find(y => y.id === bienId);
   if (!x || !b) return;
-  if (b.facture && !remplacer) { if (!confirm('« ' + b.objet + ' » a déjà une facture.\n\nLa remplacer par celle-ci ? L\'ancienne reste dans le Drive.')) return; remplacer = true; }
+  const gar = genreFm(x) === 'garantie', quoi = gar ? 'Garantie' : 'Facture';   // 1.17 : une garantie va en 2e document
+  if ((gar ? b.doc2 : b.facture) && !remplacer) { if (!confirm('« ' + b.objet + ' » a déjà ' + (gar ? 'un 2e document' : 'une facture') + '.\n\nLe remplacer par celle-ci ? L\'ancien reste dans le Drive.')) return; remplacer = true; }
   toast('Rangement…');
   try {
-    const r = await api('facmail-lier', { id: x.id, row: b.row, attendu: { objet: b.srvObjet || b.objet }, remplacer: !!remplacer }, nouvelUid());
-    if (!r.ok && r.error === 'DEJA') { if (!remplacer && confirm('Le fichier indique que ce bien a déjà une facture.\n\nLa remplacer par celle-ci ?')) return lierFacMail(bienId, true); toast('Facture pas rangée'); return; }
+    const r = await api('facmail-lier', Object.assign({ id: x.id, row: b.row, attendu: { objet: b.srvObjet || b.objet }, remplacer: !!remplacer }, sv2('garantiesMail') ? { doc: gar ? 2 : 1, genre: gar ? 'garantie' : 'facture' } : {}), nouvelUid());
+    if (!r.ok && r.error === 'DEJA') { if (!remplacer && confirm('Le fichier indique que ce bien a déjà ' + (gar ? 'un 2e document' : 'une facture') + '.\n\nLe remplacer par celle-ci ?')) return lierFacMail(bienId, true); toast(quoi + ' pas rangée'); return; }
     if (!r.ok) { toast('Pas rangée : ' + (r.message || 'erreur'), 'OK'); if (r.error === 'DECALE' || r.error === 'FACMAIL') { S.lastFetch = 0; rafraichir(true); } return; }
-    b.facture = r.facture; b.factureLabel = r.factureLabel || '📄 Facture';
+    if (r.doc === 2) { b.doc2 = r.doc2; b.doc2Label = r.doc2Label || '📜 Garantie'; } else { b.facture = r.facture; b.factureLabel = r.factureLabel || '📄 Facture'; }
     S.d.facturesMail = S.d.facturesMail.filter(y => y.id !== x.id); f.choix = null; f.q = '';
-    sauver(); ouvrirFacMail(); rendre(true); toast('📄 Facture rangée sur « ' + b.objet + ' »');
+    sauver(); ouvrirFacMail(); rendre(true); toast((r.doc === 2 ? '📜 Garantie' : '📄 Facture') + ' rangée sur « ' + b.objet + ' »' + (r.doc === 2 ? ' · extension ? mets à jour la durée de garantie dans la fiche' : ''), r.doc === 2 ? 'OK' : undefined);
   } catch (e) { toast('Connexion impossible : réessaie avec du réseau'); }
 }
 async function ignorerFacMail(id) {
@@ -2523,7 +2571,8 @@ function libelleOp(op) {
   if (/^conso-/.test(a)) return 'Consommable' + nom(p.article);
   if (/^tache-/.test(a)) return 'Tâche' + nom(p.element || p.nouveau);
   if (/^passage-/.test(a)) return 'Passage modifié';
-  if (a === 'facmail-lier') return 'Facture reçue par mail rangée';
+  if (a === 'facmail-lier') return 'Document reçu par mail rangé';
+  if (a === 'notice-lien') return 'Lien de la notice';
   if (a === 'jeu-ajout') return 'Jeu ajouté' + nom((p.jeu || {}).titre);
   if (a === 'jeu-assurer') return 'Jeu (valeur assurée)';
   if (a === 'zone-renommer') return 'Zone renommée' + nom(p.nouveau);
@@ -2801,6 +2850,9 @@ document.addEventListener('click', ev => {
     case 'photo': $('#fileIn').value = ''; $('#fileIn').click(); break;
     case 'facture': choisirFacture(); break;
     case 'doc2': choisirFacture(2, el.dataset.g); break;
+    case 'notice': ouvrirNotice(S.form.id); break;
+    case 'notice-pdf': choisirFacture(3); break;
+    case 'notice-lien': enregistrerNoticeLien(); break;
     case 'fac-reprendre': reprendreLecture(el.dataset.id); break;
     case 'fac-ignorer': oublierLecture(el.dataset.k); ouvrirBien(S.form.id); break;
     case 'fac-utiliser': lireBienForm(); S.form.v[el.dataset.k] = S.form.lu.autres[el.dataset.k]; delete S.form.lu.autres[el.dataset.k]; rendreBienEdit(); break;
@@ -2839,6 +2891,7 @@ document.addEventListener('click', ev => {
     case 'tri-ok': validerTri(); break;
     case 'facmail': S.form = null; ouvrirFacMail(); break;
     case 'fm-choisir': S.form.choix = el.dataset.id; S.form.q = ''; S.form.ign = null; S.form.garde = true; ouvrirFacMail(); break;
+    case 'fm-genre': S.form.genres = Object.assign({}, S.form.genres, { [S.form.choix]: el.dataset.g === 'garantie' ? 'garantie' : 'facture' }); S.form.garde = true; ouvrirFacMail(); break;
     case 'fm-annuler': S.form.choix = null; S.form.garde = true; ouvrirFacMail(); break;
     case 'fm-lier': lierFacMail(el.dataset.id); break;
     case 'fm-creer': creerBienFacMail(); break;
