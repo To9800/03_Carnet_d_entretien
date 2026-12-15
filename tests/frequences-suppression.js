@@ -52,6 +52,7 @@ const lancer = async (serveur) => {
   await p.evaluate(() => ouvrirTacheEdit('VMC bouches')); await p.click('[data-act="t-del"]');
   ok(/restent dans l'historique/.test(await p.textContent('#sheet')), 'tâche avec passages : bouton supprimer + « ses passages restent dans l\'historique »');
   await p.screenshot({ path: OUT + '/supprimer-113-390.png' });
+  await p.evaluate(() => { rafraichir = async () => {}; });   // 1.18 : le faux serveur ne garde rien : une relecture ferait revenir la tâche (test instable sous charge)
   await p.waitForTimeout(700); await p.click('[data-act="t-del"]');
   await p.waitForFunction(() => !S.queue.length && !S.busy, null, { timeout: 8000 });
   const del = journal.find(q => q.action === 'tache-del');

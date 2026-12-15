@@ -633,6 +633,26 @@ function decalerLignes(feuille, ligne) {
   if (S.facAttente && S.facAttente.size) facMaj(e => e.row > ligne && (e.row--, true));   // 1.10 (R1) : les factures en attente suivent
 }
 const ERREURS_PASSAGERES = ['SERVEUR', 'OCCUPE', 'VERROU'];
+/** 1.18 : famille d'une saisie. Deux familles différentes ne dépendent jamais l'une de l'autre (onglets différents du fichier) :
+ *  entretien (tâches, passages, zones), inventaire (biens, factures, notices, listes, jeux de société), contacts, consommables. */
+function familleOp(o) {
+  if (o.op === 'fait' || o.op === 'maj' || o.op === 'annuler') return 'ent';
+  const a = o.action || '';
+  if (/^tache-|^zone-/.test(a)) return 'ent';
+  if (/^inv-|^facmail-|^notice-|^liste-|^jeu-(ajout|assurer)$/.test(a)) return 'inv';
+  if (/^contact-/.test(a)) return 'con';
+  if (/^conso-/.test(a)) return 'conso';
+  return null;   // inconnue : on ne déplace rien
+}
+/** 1.18 (A10, après contre-expertise) : une saisie refusée 3 fois de suite (erreur passagère, jamais « OCCUPE » = encore en cours
+ *  chez Google) passe derrière les saisies des AUTRES familles, avec toutes celles de sa famille (leur ordre est gardé).
+ *  Rien n'est retiré : elle est réessayée ensuite. Faux si rien ne peut passer devant. */
+function laisserPasser(op) {
+  const f = familleOp(op); if (!f) return false;
+  const autres = S.queue.filter(o => familleOp(o) !== f);
+  if (!autres.length || autres.some(o => !familleOp(o) && !o.facultatif)) return false;
+  S.queue = autres.concat(S.queue.filter(o => familleOp(o) === f)); sauver(); return true;
+}
 async function pomper() {
   if (S.busy || !S.d) return;   // 1.10 : sans copie du carnet (mémoire effacée), rafraichir relit d'abord puis relance la file
   const op = S.queue[0];
@@ -699,7 +719,9 @@ async function pomper() {
     // 1.10 (carnet-code) : une panne Google peut durer : la saisie est gardée 24 h (avant : retirée après ~80 s), essais espacés jusqu'à 5 min
     op.t0 = op.t0 || Date.now();
     if (ERREURS_PASSAGERES.includes(res.error) && (op.essais < 5 || Date.now() - op.t0 < 864e5)) {
-      sauver(); setSync('off'); setTimeout(pomper, Math.min(300000, 8000 * op.essais)); return;
+      sauver(); setSync('off');
+      if (res.error !== 'OCCUPE' && op.essais >= 3 && laisserPasser(op)) { const t = S.queue[0]; setTimeout(pomper, t && (t.essais || 0) >= 3 ? Math.min(300000, 8000 * t.essais) : 1500); return; }
+      setTimeout(pomper, Math.min(300000, 8000 * op.essais)); return;
     }   // 1.10 (carnet-code R2) : jamais retirée avant 5 essais
     // refus définitif : on ne retire QUE cette opération, les autres saisies continuent de partir
     S.queue.shift();
@@ -1040,8 +1062,16 @@ function listeBiens() {
 }
 
 /* ================= FEUILLES ================= */
-function ouvrir(html) { $('#sheetIn').innerHTML = html; $('#sheet').scrollTop = 0; $('#veil').classList.add('on'); $('#sheet').classList.add('on'); }
-function fermer() { $('#veil').classList.remove('on'); $('#sheet').classList.remove('on'); S.form = null; }
+function ouvrir(html) { if (S.form !== S.saleForm) { S.sale = false; S.saleForm = S.form; }   // 1.18 : une nouvelle fenêtre part propre
+  $('#sheetIn').innerHTML = html; $('#sheet').scrollTop = 0; $('#veil').classList.add('on'); $('#sheet').classList.add('on'); }
+function fermer() { $('#veil').classList.remove('on'); $('#sheet').classList.remove('on'); S.form = null; S.sale = false; }
+/* 1.18 : fond gris, croix ou bouton retour sur un formulaire déjà rempli → « Abandonner la saisie ? » (avant : tout était perdu sans prévenir) */
+const FORMULAIRES = new Set(['bien-edit', 'conso-edit', 'contact', 'tache', 'jeu-new', 'fait', 'maj', 'plafond', 'zones', 'notice']);
+function fermerSiOk() {
+  if (S.sale && S.form && FORMULAIRES.has(S.form.mode) && !confirm('Abandonner la saisie ? Ce que tu as tapé ne sera pas enregistré.')) return false;
+  fermer(); return true;
+}
+['input', 'change'].forEach(t => document.addEventListener(t, e => { if (S.form && FORMULAIRES.has(S.form.mode) && e.target.closest && e.target.closest('#sheetIn')) S.sale = true; }, true));
 /* 1.11 : durée en minutes, affichée « 45 min », « 3 h », « 2 h 30 » ; saisie libre « 3h », « 2h30 », « 2:30 », « 150 » */
 const fmtDuree = m => { m = Math.round(+m); if (!(m > 0)) return ''; if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : ''); };
 function lireDuree(txt) {
@@ -2806,7 +2836,7 @@ document.addEventListener('click', ev => {
   const a = el.dataset.act;
   if (a.startsWith('tab:')) { fermer(); S.tab = a.slice(4); rendre(); scrollTo(0, 0); return; }
   switch (a) {
-    case 'close': fermer(); break;
+    case 'close': fermerSiOk(); break;
     case 'gear': ouvrirReglages(); break;
     case 'plus': ouvrirChoix(); break;
     case 'choix': ouvrirFait(el.dataset.el); break;
@@ -3004,7 +3034,7 @@ charger = function (d) {
     if (e.state && e.state.carnet === 'garde') return;
     const rester = () => history.pushState({ carnet: 'garde' }, '');
     if (!$('#lock').hidden && $('#lock').dataset.annulable) { $('#lock').hidden = true; $('#lock').dataset.annulable = ''; rester(); return; }
-    if ($('#sheet').classList.contains('on')) { fermer(); rester(); return; }
+    if ($('#sheet').classList.contains('on')) { fermerSiOk(); rester(); return; }
     if (S.tab !== 'bord') { S.tab = 'bord'; rendre(); scrollTo(0, 0); rester(); return; }
     history.back();
   });
