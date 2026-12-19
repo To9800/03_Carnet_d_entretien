@@ -21,5 +21,6 @@ Un seul test : `python3 -m http.server 8765` à la racine, puis `node tests/<nom
 | `bilan.js` | bilan de l'année et comparaison avec l'an dernier (1.14-1.15, horloge fixée au 15/12/2026) |
 | `deuxieme-document.js` | 2e facture ou garantie d'un bien (1.16) |
 | `notice-badges.js` | notice, badges et filtre des papiers, garanties reçues par mail (1.17) |
+| `tache-perimee.js` | une tâche renvoyée périmée par le fichier est recalculée d'après l'historique (1.20) |
 
 Règle : un test ne dépend jamais du jour où on le lance (dates relatives, ou horloge fixée avec `ctx.clock.setFixedTime`), et attend un événement plutôt qu'un délai fixe quand c'est possible.

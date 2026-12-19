@@ -578,6 +578,8 @@ function charger(d) {
   const loc = S.d ? S.d.historique.filter(x => x.pending && !x.row && enFile.has(x.id)) : [];   // 1.8 : plus de passage « fantôme » resté en « envoi… »
   S.d = d; S.d.historique = d.historique.concat(loc.filter(l => !d.historique.some(h => h.row && h.element === l.element && h.date === l.date && !l.row)));
   if (loc.length) S.d.entretien.forEach(recalc);
+  // 1.20 : le fichier peut renvoyer une tâche en retard sur son historique (passage tout juste noté) : l'historique fait foi
+  S.d.entretien.forEach(t => { if (S.d.historique.some(x => x.element === t.element && !x.deleted && x.date <= today() && x.date > (t.dernier || ''))) recalc(t); });
   // 1.9.4 : une tâche ajoutée mais pas encore envoyée reste affichée
   const tEnFile = new Set(S.queue.filter(o => o.after === 'tache').map(o => o.id));
   (anciennes || []).filter(t => t.pending && !t.row && tEnFile.has(t.id) && !S.d.entretien.some(x => norm(x.element) === norm(t.element))).forEach(t => S.d.entretien.push(t));
